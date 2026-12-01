@@ -41,4 +41,4 @@ Gmail checks every 10,800 seconds; other connected providers every 300 seconds. 
 
 ## Validation and release status
 
-Local validation includes Python behavior/privacy/architecture tests, Ruff, TypeScript, Vitest, React build, Python distribution build, and Android debug build/lint. CI runs the same checks on push. Release signing, physical-phone regression testing, live Canvas/Outlook access, container engine runtime tests and a public deployment review remain required for their respective releases. Debug APKs are not production release builds.
+Local validation includes 52 Python behavior/privacy/architecture tests, Ruff, TypeScript, 3 Vitest tests, React build, Python distribution build, and Android debug build/lint. The Docker image builds and passes an isolated non-root smoke test with a read-only filesystem and no network. CI runs the same checks on push. Release signing, physical-phone regression testing, live Canvas/Outlook access, full container lifecycle/restore tests and a public deployment review remain required for their respective releases. Debug APKs are not production release builds.
