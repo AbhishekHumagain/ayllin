@@ -1,8 +1,8 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
-export UV_CACHE_DIR="${UV_CACHE_DIR:-/tmp/lumi-uv-cache}"
-if [ -f "${LUMI_DATA_DIR:-.data}/voices/en_US-ryan-high.onnx" ]; then
-  exec uv run --frozen --extra voice python -m lumi.demo
+export UV_CACHE_DIR="${UV_CACHE_DIR:-/tmp/ayllin-uv-cache}"
+if [ -f "${AYLLIN_DATA_DIR:-.data}/voices/en_US-ryan-high.onnx" ]; then
+  exec uv run --frozen --extra voice python -m ayllin.demo
 fi
-exec uv run --frozen python -m lumi.demo
+exec uv run --frozen python -m ayllin.demo

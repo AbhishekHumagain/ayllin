@@ -1,15 +1,33 @@
 [project]
-name = "lumi"
+name = "ayllin"
 version = "0.1.0"
-description = "Lumi personal assistant — local demo foundation"
-requires-python = ">=3.9"
+description = "Ayllin personal assistant monorepo"
+requires-python = ">=3.12"
 dependencies = ["fastapi>=0.115,<1", "uvicorn>=0.30,<1", "httpx>=0.27,<1", "google-auth-oauthlib>=1.2,<2", "msal>=1.31,<2"]
 
 [project.optional-dependencies]
 voice = ["piper-tts>=1.3,<2"]
 
 [dependency-groups]
-dev = ["pytest>=8,<9", "httpx>=0.27,<1"]
+dev = [
+    "pytest>=8,<9",
+    "httpx>=0.27,<1",
+    "ruff>=0.14,<1",
+]
 
 [tool.pytest.ini_options]
-pythonpath = ["."]
+pythonpath = ["apps/api/src", "."]
+
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["apps/api/src/ayllin"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
