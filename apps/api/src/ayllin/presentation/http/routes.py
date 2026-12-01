@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
-from ayllin.bootstrap import build_services
+from ayllin.bootstrap import Services
 from ayllin.infrastructure.auth import (
     COOKIE,
     MAX_AGE,
@@ -22,9 +22,12 @@ from ayllin.presentation.http.schemas import (
     VoiceQuestion,
 )
 
-services = build_services()
 router = APIRouter()
 security = HTTPBasic(auto_error=False)
+
+
+def get_services(request: Request) -> Services:
+    return request.app.state.services
 
 
 def authenticated(request, credentials):
@@ -74,85 +77,91 @@ def logout(request: Request):
 
 
 @router.get("/healthz")
-def health():
+def health(services: Services = Depends(get_services)):
     return services.accounts.health()
 
 
 @router.get("/api/status", response_model=Status, dependencies=[Depends(authenticate)])
-def status():
+def status(services: Services = Depends(get_services)):
     return services.accounts.runtime_status()
 
 
 @router.get("/api/imports", dependencies=[Depends(authenticate)])
-def imports():
+def imports(services: Services = Depends(get_services)):
     return services.imports.overview()
 
 
 @router.post("/api/connections/canvas", dependencies=[Depends(authenticate)])
-def connect_canvas(body: AccessTokenConnection, request: Request):
+def connect_canvas(
+    body: AccessTokenConnection, request: Request, services: Services = Depends(get_services)
+):
     same_origin(request)
     return services.accounts.connect("canvas", body.token)
 
 
 @router.post("/api/connections/{provider}/sync", dependencies=[Depends(authenticate)])
-def request_sync(provider: str, request: Request):
+def request_sync(provider: str, request: Request, services: Services = Depends(get_services)):
     same_origin(request)
     return services.accounts.sync(provider)
 
 
 @router.post("/api/connections/linkedin", dependencies=[Depends(authenticate)])
-def connect_linkedin(body: AccessTokenConnection, request: Request):
+def connect_linkedin(
+    body: AccessTokenConnection, request: Request, services: Services = Depends(get_services)
+):
     same_origin(request)
     return services.accounts.connect("linkedin", body.token)
 
 
 @router.get("/api/job-emails", dependencies=[Depends(authenticate)])
-def job_emails():
+def job_emails(services: Services = Depends(get_services)):
     return services.jobs.list_jobs()
 
 
 @router.get("/api/notifications", dependencies=[Depends(authenticate)])
-def notification_status():
+def notification_status(services: Services = Depends(get_services)):
     return services.notifications.status()
 
 
 @router.post("/api/notifications/discord", dependencies=[Depends(authenticate)])
-def configure_discord(body: DiscordSettings, request: Request):
+def configure_discord(
+    body: DiscordSettings, request: Request, services: Services = Depends(get_services)
+):
     same_origin(request)
     return services.accounts.configure_discord(body.webhook_url, body.enabled)
 
 
 @router.post("/api/notifications/discord/disable", dependencies=[Depends(authenticate)])
-def disable_discord(request: Request):
+def disable_discord(request: Request, services: Services = Depends(get_services)):
     same_origin(request)
     return services.accounts.disable_discord()
 
 
 @router.post("/api/notifications/discord/test", dependencies=[Depends(authenticate)])
-def test_discord(request: Request):
+def test_discord(request: Request, services: Services = Depends(get_services)):
     same_origin(request)
     return services.accounts.test_discord()
 
 
 @router.get("/api/dashboard", dependencies=[Depends(authenticate)])
-def dashboard_data():
+def dashboard_data(services: Services = Depends(get_services)):
     return services.dashboard.build_dashboard()
 
 
 @router.get("/api/resumes/{index}", dependencies=[Depends(authenticate)])
-def resume_document(index: int):
+def resume_document(index: int, services: Services = Depends(get_services)):
     path = services.accounts.resume(index)
     return FileResponse(path, media_type="application/pdf", content_disposition_type="inline")
 
 
 @router.post("/api/voice/query", response_model=VoiceAnswer, dependencies=[Depends(authenticate)])
-def voice_query(body: VoiceQuestion, request: Request):
+def voice_query(body: VoiceQuestion, request: Request, services: Services = Depends(get_services)):
     same_origin(request)
     return services.voice.reply(body.query, body.language)
 
 
 @router.post("/api/voice/speech", dependencies=[Depends(authenticate)])
-def local_speech(body: SpeechText, request: Request):
+def local_speech(body: SpeechText, request: Request, services: Services = Depends(get_services)):
     same_origin(request)
     return Response(
         services.speech.synthesize(body.text),

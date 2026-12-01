@@ -9,6 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from ayllin.bootstrap import Services, build_services
 from ayllin.domain.errors import ApplicationError
 from ayllin.infrastructure.config import password
 from ayllin.infrastructure.rate_limit import LoginRateLimiter
@@ -24,11 +25,12 @@ async def lifespan(app):
     yield
 
 
-def create_app(web_dist: Path | None = None) -> FastAPI:
+def create_app(web_dist: Path | None = None, services: Services | None = None) -> FastAPI:
     app = FastAPI(
         title="Ayllin", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
     )
     app.state.login_limiter = LoginRateLimiter()
+    app.state.services = services or build_services()
     app.include_router(router)
 
     @app.exception_handler(ApplicationError)
