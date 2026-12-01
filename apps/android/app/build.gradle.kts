@@ -3,6 +3,7 @@ plugins { id("com.android.application") }
 android {
     namespace = "com.ayllin.companion"
     compileSdk = 37
+    buildToolsVersion = "36.0.0"
     defaultConfig {
         applicationId = "com.ayllin.companion"
         minSdk = 31

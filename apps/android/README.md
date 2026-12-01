@@ -4,7 +4,7 @@ Native Kotlin companion for the Ayllin API, package `com.ayllin.companion`. Incl
 
 ## Build with VS Code or a terminal
 
-Requires JDK 17, Android command-line tools, SDK platform 37 and build tools 37.0.0. Configure `sdk.dir=/absolute/path/to/Android/sdk` in this directory’s ignored `local.properties`, or set `ANDROID_HOME`.
+Requires JDK 17, Android command-line tools, SDK platform 37.0 and build tools 36.0.0. Configure `sdk.dir=/absolute/path/to/Android/sdk` in this directory’s ignored `local.properties`, or set `ANDROID_HOME`.
 
 ```sh
 cd apps/android

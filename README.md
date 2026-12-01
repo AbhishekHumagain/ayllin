@@ -20,7 +20,7 @@ tests/              # Backend behavior, integration, privacy, architecture tests
 
 ## Run locally
 
-Requires Python 3.12+, uv, and Node 22.12+ (Node 22 LTS recommended). Android additionally requires JDK 17, an Android SDK with platform 37 and build tools 37.0.0, and a connected device or emulator.
+Requires Python 3.12+, uv, and Node 22.12+ (Node 22 LTS recommended). Android additionally requires JDK 17, an Android SDK with platform 37.0 and build tools 36.0.0, and a connected device or emulator.
 
 ```sh
 make setup
