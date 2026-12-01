@@ -33,6 +33,8 @@ The default port is loopback-only. A remote deployment needs a trusted TLS proxy
 
 ## Health and alerts
 
+The default `AYLLIN_MODE=read_only` runs provider imports, outbox delivery and heartbeat only. `AYLLIN_MODE=demo` additionally enables the legacy synthetic scheduler for development/testing. Existing demo task history is preserved but never projected as current priorities in read-only mode.
+
 `/healthz` checks storage; it does not assert provider access. The dashboard reports worker heartbeat and per-provider state/freshness separately. A failed Gmail import preserves previously ranked emails; reauthorize when required. A successful old snapshot is not proof that imports still work.
 
 Gmail checks every 10,800 seconds; other connected providers every 300 seconds. Manual sync requests advance the next attempt without bypassing reauthorization. Discord alerts contain counts, not mail bodies or resume text. A first-import baseline stays quiet. Inspect Discord manually for an `unknown` delivery before considering a retry.

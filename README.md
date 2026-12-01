@@ -1,6 +1,6 @@
 # Ayllin
 
-A personal assistant workspace with a React dashboard, FastAPI backend and native Android companion in one repository. Account integrations import read-only snapshots; job emails are filtered, grouped and ranked against a private resume profile. Gmail polls every three hours and new results can trigger count-only Discord alerts.
+A personal assistant workspace with a React dashboard, FastAPI backend and native Android companion in one repository. Account integrations import read-only snapshots; job emails are filtered, grouped and ranked against a private resume profile. The worker uses read-only mode by default; synthetic demo scheduling is opt-in. Gmail polls every three hours and new results can trigger count-only Discord alerts.
 
 ## Repository
 

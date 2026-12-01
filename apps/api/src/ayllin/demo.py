@@ -14,7 +14,7 @@ def main():
     os.umask(0o077)
     initialize()
     password()
-    print("Ayllin demo: http://127.0.0.1:8000 | username: ayllin", flush=True)
+    print("Ayllin workspace: http://127.0.0.1:8000 | username: ayllin", flush=True)
     print(
         "Password is stored locally in: "
         + str(data_dir() / "dashboard-password")

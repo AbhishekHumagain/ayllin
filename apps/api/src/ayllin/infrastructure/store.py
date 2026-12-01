@@ -4,7 +4,7 @@ import uuid
 from contextlib import contextmanager
 from pathlib import Path
 
-from ayllin.infrastructure.config import data_dir, validate_mode
+from ayllin.infrastructure.config import data_dir, mode, validate_mode
 
 
 @contextmanager
@@ -42,7 +42,10 @@ def initialize():
                     + migration.name
                     + "');\nCOMMIT;"
                 )
-        db.execute("INSERT OR IGNORE INTO schedules VALUES ('daily-demo', 60, ?)", (time.time(),))
+        if mode() == "demo":
+            db.execute(
+                "INSERT OR IGNORE INTO schedules VALUES ('daily-demo', 60, ?)", (time.time(),)
+            )
 
 
 def enqueue(db, when):

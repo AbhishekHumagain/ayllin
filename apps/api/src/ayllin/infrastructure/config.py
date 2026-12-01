@@ -22,6 +22,10 @@ def password():
     return path.read_text().strip()
 
 
+def mode():
+    return os.environ.get("AYLLIN_MODE", "read_only")
+
+
 def validate_mode():
-    if os.environ.get("AYLLIN_MODE", "demo") != "demo":
-        raise RuntimeError("Only demo mode is implemented. Set AYLLIN_MODE=demo.")
+    if mode() not in {"demo", "read_only"}:
+        raise RuntimeError("Use AYLLIN_MODE=read_only, or demo for synthetic scheduler tests.")

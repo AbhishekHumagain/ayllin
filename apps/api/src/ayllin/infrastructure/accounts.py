@@ -7,7 +7,7 @@ from pathlib import Path
 
 from ayllin.domain.errors import ApplicationError
 from ayllin.infrastructure import speech
-from ayllin.infrastructure.config import data_dir
+from ayllin.infrastructure.config import data_dir, mode
 from ayllin.infrastructure.integrations.connect import mark_connected
 from ayllin.infrastructure.integrations.credentials import CANVAS_ORIGIN, load, save
 from ayllin.infrastructure.integrations.sync import overview
@@ -94,7 +94,9 @@ class LocalAccountRepository:
             generated_at=now,
             worker_heartbeat=beat,
             worker_healthy=beat is not None and now - beat < 10,
-            priorities=json.loads(latest["result"])["priorities"] if latest else [],
+            priorities=json.loads(latest["result"])["priorities"]
+            if latest and mode() == "demo"
+            else [],
             tasks=tasks,
             integrations={s["provider"].title(): s["state"].replace("_", " ") for s in sources},
         )

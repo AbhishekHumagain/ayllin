@@ -33,3 +33,24 @@ def test_api_auth_does_not_depend_on_spa_files(tmp_path, monkeypatch):
         assert client.get("/").status_code == 503
         assert client.get("/api/dashboard").status_code == 401
         assert client.get("/healthz").json()["status"] == "ok"
+
+
+def test_read_only_worker_has_no_synthetic_priorities(tmp_path, monkeypatch):
+    from ayllin.infrastructure.store import connect, initialize
+    from ayllin.infrastructure.worker import tick
+
+    monkeypatch.setenv("AYLLIN_DATA_DIR", str(tmp_path))
+    monkeypatch.delenv("AYLLIN_MODE", raising=False)
+    initialize()
+    assert tick() is None
+    with connect() as db:
+        assert db.execute("SELECT count(*) FROM tasks").fetchone()[0] == 0
+        assert db.execute("SELECT count(*) FROM worker_health").fetchone()[0] == 1
+
+
+def test_csp_allows_local_speech_blob_only(tmp_path, monkeypatch):
+    monkeypatch.setenv("AYLLIN_DATA_DIR", str(tmp_path))
+    with TestClient(create_app()) as client:
+        policy = client.get("/healthz").headers["content-security-policy"]
+        assert "media-src 'self' blob:" in policy
+        assert "script-src 'self';" in policy

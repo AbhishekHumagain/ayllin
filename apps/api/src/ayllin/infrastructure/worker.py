@@ -1,4 +1,4 @@
-"""Durable, bounded demo scheduler. No external actions or model calls."""
+"""Worker heartbeat, read-only imports and outbox delivery; demo scheduling is opt-in."""
 
 import json
 import logging
@@ -6,6 +6,7 @@ import signal
 import threading
 import time
 
+from ayllin.infrastructure.config import mode
 from ayllin.infrastructure.store import connect, enqueue, initialize
 
 log = logging.getLogger("ayllin.worker")
@@ -17,6 +18,8 @@ def tick(now=None):
     with connect() as db:
         db.execute("BEGIN IMMEDIATE")
         db.execute("INSERT OR REPLACE INTO worker_health VALUES (1, ?)", (now,))
+        if mode() != "demo":
+            return None
         # Only this idempotent synthetic task may recover automatically.
         expired = db.execute(
             "SELECT id,attempts FROM tasks WHERE state='running' AND lease_until<=?", (now,)

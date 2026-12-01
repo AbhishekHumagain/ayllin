@@ -2,7 +2,7 @@ x-base: &base
   build: .
   restart: unless-stopped
   environment:
-    AYLLIN_MODE: demo
+    AYLLIN_MODE: read_only
     AYLLIN_DATA_DIR: /data
   volumes:
     - ayllin-data:/data
