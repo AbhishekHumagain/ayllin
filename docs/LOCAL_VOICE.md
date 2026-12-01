@@ -1,6 +1,6 @@
 # Local English male voice
 
-Lumi Voice v0.4 uses **en_US-ryan-high**, a single-speaker English male neural voice from the Piper voice collection. It does not reproduce or use Gemini's app voice. Quality is subjective; a fixed non-private preview is provided so the user can listen.
+Ayllin Voice v0.4 uses **en_US-ryan-high**, a single-speaker English male neural voice from the Piper voice collection. It does not reproduce or use Gemini's app voice. Quality is subjective; a fixed non-private preview is provided so the user can listen.
 
 - Engine: [OHF-Voice Piper](https://github.com/OHF-Voice/piper1-gpl), installed from PyPI using the locked optional `voice` dependency. Piper engine license is GPL-3.0; review distribution obligations before distributing a bundled server/engine.
 - Model/config source: [Piper Ryan high v1.0.0](https://huggingface.co/rhasspy/piper-voices/tree/v1.0.0/en/en_US/ryan/high).

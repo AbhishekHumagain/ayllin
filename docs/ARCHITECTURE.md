@@ -1,0 +1,47 @@
+# Ayllin architecture
+
+## System boundaries
+
+```mermaid
+flowchart LR
+  React[React dashboard] --> HTTP[FastAPI HTTP adapter]
+  Android[Android companion] --> HTTP
+  HTTP --> Services[Application services]
+  Services --> Ports[Application-owned ports]
+  Adapters[SQLite and local file adapters] -. implement .-> Ports
+  Services --> Domain[Pure matching policies]
+  Worker[Background worker] --> Providers[GET-only provider readers]
+  Worker --> SQLite[(Private SQLite database)]
+  Adapters --> SQLite
+  Worker --> Discord[Discord count-only outbox]
+```
+
+The React frontend and Android companion share the authenticated `/api` contract. FastAPI serves the compiled React distribution from the same origin. API and worker processes share a single local SQLite database; network-mounted SQLite storage and horizontal scaling are unsupported.
+
+## Python dependency direction
+
+`domain` contains deterministic vacancy filters, matching rules and expected errors. It imports no persistence, HTTP, filesystem or application code. Pure policy functions stay functions; classes express stateful collaborators rather than wrapping every function for appearance.
+
+`application` contains `JobEmailService`, `DashboardService`, `VoiceService`, `AccountService` and `SpeechService`. Services receive narrow structural `Protocol` ports through constructors and run with in-memory fakes in tests. They contain no filesystem, SQL, FastAPI or network imports.
+
+`infrastructure` implements those ports with SQLite/local files, private OAuth credential storage, source snapshots and Piper. Source readers have bounded pagination, fixed origins, GET-only calls and timeouts. The worker owns source leases and atomic snapshot replacement; failed imports preserve the previous snapshot. The durable Discord outbox suppresses repeats and does not retry ambiguous sends automatically.
+
+`presentation/http` defines request schemas, authentication dependencies, routing, response translation and the application factory. It contains no SQL or credential file access. `bootstrap.py` is the composition root that chooses concrete adapters. Authentication is an outer HTTP concern and uses the local credential adapter directly.
+
+This follows single responsibility, constructor dependency inversion, small interfaces, composition, and replaceable adapters. Matching policies can be changed independently from controllers. Tests enforce inward imports and exercise services without IO. Framework and provider specifics remain outside core use cases.
+
+The transactional worker and provider SDK adapters retain procedural entry points where they simplify process orchestration. They are not a distributed queue or a complete plugin framework. Typed dictionary projections preserve the existing Android API while the new service boundaries allow future typed domain models without changing storage or transport together.
+
+## Frontend
+
+React and TypeScript separate page components, reusable UI components, navigation, and the API client. API errors have explicit states; sign-in uses an HttpOnly cookie. Imported URLs accept only HTTP(S). Email text is rendered as text, never injected as HTML. There are no runtime CDN scripts or fonts. Vite produces the static distribution; TypeScript and Vitest run in CI.
+
+## Android
+
+The Kotlin app lives under `apps/android`, with package `com.ayllin.companion`. It retains push-to-talk, typed requests and optional locally generated male speech. Release networking requires HTTPS. Explicit debug loopback exceptions support USB reverse forwarding. Credentials remain memory-only and clear when leaving the app.
+
+The Android UI still uses a single Activity and platform services; a full Android MVVM/Compose migration is a separate task. The current change establishes the monorepo and consistent product identity, and applies clean architecture to the Python application.
+
+## Explicit limits
+
+Single-owner sessions use a password-bound HMAC cookie; they are not OIDC, multi-user identity, device enrollment or per-session revocation. Login throttling is bounded and process-local. SQLite leases provide local coordination, not guaranteed exactly-once delivery. Voice summaries use deterministic templates. Wake-word activation, continuous listening, background Android notification mirroring and autonomous account writes are unimplemented.

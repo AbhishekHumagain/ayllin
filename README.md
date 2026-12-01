@@ -1,7 +1,64 @@
 # Ayllin
 
-Personal assistant monorepo, being migrated from the initial Lumi prototype.
+A personal assistant workspace with a React dashboard, FastAPI backend and native Android companion in one repository. Account integrations import read-only snapshots; job emails are filtered, grouped and ranked against a private resume profile. Gmail polls every three hours and new results can trigger count-only Discord alerts.
 
-The initial source snapshot contains a FastAPI service, local HTML dashboard, and Android voice companion. Subsequent commits introduce the Ayllin name, separate applications, clean backend boundaries, a React frontend, and deployment checks.
+## Repository
 
-Private credentials, runtime databases, personal documents, models, and historical operator notes are intentionally excluded from source control. This repository contains no configured live accounts.
+```text
+apps/
+  api/src/ayllin/
+    domain/          # Pure matching policies and application errors
+    application/     # Use-case services and narrow dependency ports
+    infrastructure/  # SQLite, OAuth, provider readers, notifications, local voice
+    presentation/    # FastAPI routes, schemas and app factory
+    bootstrap.py     # Dependency composition
+  web/src/           # React + TypeScript pages, shared components, API client
+  android/           # Native Kotlin companion, Gradle wrapper
+scripts/             # Launch, SQLite backup, tracked-file safeguards
+tests/              # Backend behavior, integration, privacy, architecture tests
+```
+
+## Run locally
+
+Requires Python 3.12+, uv, and Node 22.12+ (Node 22 LTS recommended). Android additionally requires JDK 17, an Android SDK with platform 37 and build tools 37.0.0, and a connected device or emulator.
+
+```sh
+make setup
+make start
+```
+
+Open **http://127.0.0.1:8000/**. Username: **ayllin**. Read the password locally from `.data/dashboard-password`; it is generated with owner-only permissions. Existing local passwords are retained during migration. Stop the supervisor with Ctrl+C to stop both API and worker.
+
+For frontend development, run the backend and `npm run dev --prefix apps/web` in separate terminals. The Vite proxy keeps API calls on the same browser origin. Do not expose either development server publicly.
+
+```sh
+make check                 # Python lint/format and TypeScript
+make test                  # Build React, backend tests, frontend tests
+uv build                   # Python wheel and source distribution
+make android               # Android debug APK and lint
+```
+
+Android SDK configuration belongs in ignored `apps/android/local.properties`, for example `sdk.dir=/absolute/path/to/Android/sdk`. See [Android setup](apps/android/README.md).
+
+## Account connections
+
+Use the dashboard’s Connections page for instructions and current import status. Authorize Gmail/Outlook from the server’s local terminal while the worker is running:
+
+```sh
+uv run --frozen python -m ayllin.connect gmail --client-file /absolute/path/to/google-client.json
+uv run --frozen python -m ayllin.connect outlook --client-id YOUR_PUBLIC_CLIENT_ID
+```
+
+Google requires your own Desktop OAuth client with Gmail API enabled; testing apps must include your account as a test user. Outlook requires a public client and delegated `Mail.ReadBasic` and `Calendars.ReadBasic`. Canvas tokens are subject to school policy. LinkedIn access is limited to basic OpenID profile information; job alerts come from email, not a LinkedIn jobs API.
+
+Gmail imports metadata from the latest 50 inbox messages. With a saved local job profile, only vacancy-related messages enter the job view. This bounded scan can miss messages in high-volume inboxes. Previously reviewed body snippets remain a separate local snapshot; the worker does not obtain new email bodies. Ranking is a heuristic, not proof of eligibility or an open vacancy.
+
+## Architecture and deployment
+
+Read [architecture](docs/ARCHITECTURE.md), [operations and migration](docs/OPERATIONS.md), [security](SECURITY.md), and [local voice](docs/LOCAL_VOICE.md).
+
+The Docker image builds React and serves it from FastAPI; Compose runs separate API and worker processes with a shared SQLite volume. `docker compose up --build` starts an **empty** container data volume: local credentials are not copied into the image. The base image omits optional voice weights and engine.
+
+This is a hardened **single-owner, single-host** foundation. Public deployment still requires TLS, tested backups and restore, deployment-specific access controls, monitoring, and device validation. Android’s custom “Hey Ayllin” wake word is not implemented. Local voice model licensing restricts commercial use; review the voice documentation before redistribution.
+
+Credentials, imported mail, resume profiles, database files, models and generated builds are excluded from Git. Commit history records actual work with accurate timestamps.
