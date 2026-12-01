@@ -2,10 +2,10 @@ x-base: &base
   build: .
   restart: unless-stopped
   environment:
-    LUMI_MODE: demo
-    LUMI_DATA_DIR: /data
+    AYLLIN_MODE: demo
+    AYLLIN_DATA_DIR: /data
   volumes:
-    - lumi-data:/data
+    - ayllin-data:/data
   read_only: true
   tmpfs:
     - /tmp:size=32m
@@ -15,7 +15,7 @@ x-base: &base
   cpus: 0.5
   pids_limit: 64
 services:
-  web:
+  api:
     <<: *base
     ports: ["127.0.0.1:8000:8000"]
     healthcheck:
@@ -25,14 +25,14 @@ services:
       retries: 3
   worker:
     <<: *base
-    command: [.venv/bin/python, -m, lumi.worker]
+    command: [.venv/bin/python, -m, ayllin.worker]
     depends_on:
-      web:
+      api:
         condition: service_healthy
     healthcheck:
-      test: [CMD, /app/.venv/bin/python, -c, "import time; from lumi.store import connect; c=connect(); db=c.__enter__(); row=db.execute('SELECT heartbeat FROM worker_health WHERE id=1').fetchone(); assert row and time.time()-row[0]<15"]
+      test: [CMD, /app/.venv/bin/python, -c, "import time; from ayllin.infrastructure.store import connect; c=connect(); db=c.__enter__(); row=db.execute('SELECT heartbeat FROM worker_health WHERE id=1').fetchone(); assert row and time.time()-row[0]<15"]
       interval: 15s
       timeout: 5s
       retries: 3
 volumes:
-  lumi-data:
+  ayllin-data:
