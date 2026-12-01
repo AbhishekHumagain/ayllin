@@ -1,0 +1,38 @@
+x-base: &base
+  build: .
+  restart: unless-stopped
+  environment:
+    LUMI_MODE: demo
+    LUMI_DATA_DIR: /data
+  volumes:
+    - lumi-data:/data
+  read_only: true
+  tmpfs:
+    - /tmp:size=32m
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  mem_limit: 256m
+  cpus: 0.5
+  pids_limit: 64
+services:
+  web:
+    <<: *base
+    ports: ["127.0.0.1:8000:8000"]
+    healthcheck:
+      test: [CMD, /app/.venv/bin/python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+  worker:
+    <<: *base
+    command: [.venv/bin/python, -m, lumi.worker]
+    depends_on:
+      web:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, /app/.venv/bin/python, -c, "import time; from lumi.store import connect; c=connect(); db=c.__enter__(); row=db.execute('SELECT heartbeat FROM worker_health WHERE id=1').fetchone(); assert row and time.time()-row[0]<15"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+volumes:
+  lumi-data:

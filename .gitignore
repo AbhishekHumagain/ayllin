@@ -1,0 +1,41 @@
+# Credentials and user-owned runtime data
+.data/
+.local-history/
+.env
+.env.*
+!.env.example
+**/credentials/
+**/*client_secret*.json
+**/*google-client*.json
+**/*.pem
+**/*.key
+**/*.keystore
+**/*.jks
+**/local.properties
+# Dependencies and outputs
+.venv/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+**/node_modules/
+**/dist/
+**/build/
+**/.gradle/
+**/.kotlin/
+**/.idea/
+.DS_Store
+*.db
+*.db-shm
+*.db-wal
+*.sqlite*
+*.onnx
+*.wav
+*.mp3
+# Historical operator notes contain private deployment details
+/PROJECT_STATUS.md
+/REQUIREMENTS.md
+/docs/CONNECT_ACCOUNTS.md
+/android/PROJECT_STATUS.md
