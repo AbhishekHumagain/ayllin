@@ -56,7 +56,7 @@ def test_deadlines_ignore_submitted_and_old_and_events_ignore_cancelled():
             ("cancelled", "event", now + 7200, "cancelled"),
         ]:
             db.execute(
-                "INSERT INTO imported_items VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO imported_items VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
                 (
                     "canvas" if kind == "assignment" else "outlook",
                     eid,
@@ -96,7 +96,7 @@ def test_three_hour_gmail_not_stale_after_five_minutes():
     now = time.time()
     with connect() as db:
         db.execute(
-            "INSERT INTO integrations(provider,state,last_success,next_sync) VALUES ('gmail','connected',?,?)",
+            "INSERT INTO integrations(provider,state,last_success,next_sync) VALUES ('gmail','connected',%s,%s)",
             (now - 600, now + 10200),
         )
     source = next(s for s in build_dashboard(now)["sources"] if s["provider"] == "gmail")

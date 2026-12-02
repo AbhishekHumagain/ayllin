@@ -209,7 +209,7 @@ def test_stale_import_cannot_publish_over_new_owner():
         def read(self, provider):
             with connect() as db:
                 db.execute(
-                    "UPDATE integrations SET lease_owner='new-owner' WHERE provider=?", (provider,)
+                    "UPDATE integrations SET lease_owner='new-owner' WHERE provider=%s", (provider,)
                 )
             return Reader("canvas", "local-test-token", httpx.MockTransport(canvas_handler)).read(
                 "canvas"

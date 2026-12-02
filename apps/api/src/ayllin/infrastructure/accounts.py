@@ -26,11 +26,11 @@ class LocalAccountRepository:
     def request_sync(self, provider):
         with connect() as db:
             row = db.execute(
-                "SELECT state FROM integrations WHERE provider=?", (provider,)
+                "SELECT state FROM integrations WHERE provider=%s", (provider,)
             ).fetchone()
             if not row or row["state"] == "needs_reauth":
                 raise ApplicationError("Connect or reauthorize this account first.")
-            db.execute("UPDATE integrations SET next_sync=0 WHERE provider=?", (provider,))
+            db.execute("UPDATE integrations SET next_sync=0 WHERE provider=%s", (provider,))
 
     def configure_discord(self, url, enabled):
         try:
@@ -50,14 +50,14 @@ class LocalAccountRepository:
         if not (load("discord") or {}).get("enabled"):
             raise ApplicationError("Save and enable your Discord webhook first.")
         with connect() as db:
-            db.execute("BEGIN IMMEDIATE")
+            db.begin_write()
             if db.execute(
-                "SELECT 1 FROM notifications WHERE new_count=0 AND created_at>?",
+                "SELECT 1 FROM notifications WHERE new_count=0 AND created_at>%s",
                 (time.time() - 60,),
             ).fetchone():
                 raise ApplicationError("Wait one minute before sending another test.", 429)
             db.execute(
-                "INSERT INTO notifications(id,created_at,new_count,discord_state) VALUES (?,?,0,'pending')",
+                "INSERT INTO notifications(id,created_at,new_count,discord_state) VALUES (%s,%s,0,'pending')",
                 (str(uuid.uuid4()), time.time()),
             )
 

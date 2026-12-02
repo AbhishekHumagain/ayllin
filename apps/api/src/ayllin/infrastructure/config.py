@@ -29,3 +29,34 @@ def mode():
 def validate_mode():
     if mode() not in {"demo", "read_only"}:
         raise RuntimeError("Use AYLLIN_MODE=read_only, or demo for synthetic scheduler tests.")
+
+
+def browser_origins():
+    """Explicit UI origins permitted through the same-origin frontend proxy."""
+    from urllib.parse import urlsplit
+
+    origins = set()
+    for value in os.environ.get("AYLLIN_BROWSER_ORIGINS", "").split(","):
+        origin = value.strip()
+        if not origin:
+            continue
+        parsed = urlsplit(origin)
+        if (
+            parsed.scheme != "https"
+            or not parsed.hostname
+            or "*" in parsed.netloc
+            or parsed.username
+            or parsed.password
+            or parsed.path
+            or parsed.query
+            or parsed.fragment
+        ):
+            raise ValueError(
+                "AYLLIN_BROWSER_ORIGINS must contain exact HTTPS origins without paths."
+            )
+        origins.add(origin)
+    return origins
+
+
+def secure_cookies():
+    return os.environ.get("AYLLIN_SECURE_COOKIES", "").lower() == "true"

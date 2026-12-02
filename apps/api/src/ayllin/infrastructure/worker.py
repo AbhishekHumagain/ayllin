@@ -16,43 +16,46 @@ stop = threading.Event()
 def tick(now=None):
     now = time.time() if now is None else now
     with connect() as db:
-        db.execute("BEGIN IMMEDIATE")
-        db.execute("INSERT OR REPLACE INTO worker_health VALUES (1, ?)", (now,))
+        db.begin_write()
+        db.execute(
+            "INSERT INTO worker_health VALUES (1, %s) ON CONFLICT(id) DO UPDATE SET heartbeat=excluded.heartbeat",
+            (now,),
+        )
         if mode() != "demo":
             return None
         # Only this idempotent synthetic task may recover automatically.
         expired = db.execute(
-            "SELECT id,attempts FROM tasks WHERE state='running' AND lease_until<=?", (now,)
+            "SELECT id,attempts FROM tasks WHERE state='running' AND lease_until<=%s", (now,)
         ).fetchall()
         for task in expired:
             state = "queued" if task["attempts"] < 3 else "failed"
             db.execute(
-                "UPDATE tasks SET state=?, error='Worker lease expired', finished_at=? WHERE id=?",
+                "UPDATE tasks SET state=%s, error='Worker lease expired', finished_at=%s WHERE id=%s",
                 (state, now if state == "failed" else None, task["id"]),
             )
             db.execute(
-                "INSERT INTO audit(task_id,event,created_at) VALUES (?,?,?)",
+                "INSERT INTO audit(task_id,event,created_at) VALUES (%s,%s,%s)",
                 (task["id"], "lease_expired", now),
             )
-        for schedule in db.execute("SELECT * FROM schedules WHERE next_run<=?", (now,)).fetchall():
+        for schedule in db.execute("SELECT * FROM schedules WHERE next_run<=%s", (now,)).fetchall():
             enqueue(db, now)
             db.execute(
-                "UPDATE schedules SET next_run=? WHERE id=?",
+                "UPDATE schedules SET next_run=%s WHERE id=%s",
                 (now + schedule["interval_seconds"], schedule["id"]),
             )
         task = db.execute(
-            "SELECT * FROM tasks WHERE state='queued' AND scheduled_at<=? ORDER BY scheduled_at LIMIT 1",
+            "SELECT * FROM tasks WHERE state='queued' AND scheduled_at<=%s ORDER BY scheduled_at LIMIT 1",
             (now,),
         ).fetchone()
         if task is None:
             return None
         task_id = task["id"]
         db.execute(
-            "UPDATE tasks SET state='running', started_at=?, lease_until=?, attempts=attempts+1 WHERE id=?",
+            "UPDATE tasks SET state='running', started_at=%s, lease_until=%s, attempts=attempts+1 WHERE id=%s",
             (now, now + 30, task_id),
         )
         db.execute(
-            "INSERT INTO audit(task_id,event,created_at) VALUES (?, 'running', ?)", (task_id, now)
+            "INSERT INTO audit(task_id,event,created_at) VALUES (%s, 'running', %s)", (task_id, now)
         )
     # Deliberately synthetic and repeatable: safe after a lost worker lease.
     result = {
@@ -77,11 +80,11 @@ def tick(now=None):
     }
     with connect() as db:
         db.execute(
-            "UPDATE tasks SET state='succeeded', finished_at=?, lease_until=NULL, result=?, error=NULL WHERE id=? AND state='running'",
+            "UPDATE tasks SET state='succeeded', finished_at=%s, lease_until=NULL, result=%s, error=NULL WHERE id=%s AND state='running'",
             (time.time(), json.dumps(result), task_id),
         )
         db.execute(
-            "INSERT INTO audit(task_id,event,created_at) VALUES (?, 'succeeded', ?)",
+            "INSERT INTO audit(task_id,event,created_at) VALUES (%s, 'succeeded', %s)",
             (task_id, time.time()),
         )
     log.info(json.dumps({"event": "task_succeeded", "execution_id": task_id}))

@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 
 from ayllin.bootstrap import Services, build_services
 from ayllin.domain.errors import ApplicationError
-from ayllin.infrastructure.config import password
+from ayllin.infrastructure.config import browser_origins, password
 from ayllin.infrastructure.rate_limit import LoginRateLimiter
 from ayllin.infrastructure.store import initialize
 from ayllin.presentation.http.routes import router
@@ -21,6 +21,7 @@ from ayllin.presentation.http.routes import router
 async def lifespan(app):
     initialize()
     password()
+    browser_origins()
     app.state.login_limiter = LoginRateLimiter()
     yield
 

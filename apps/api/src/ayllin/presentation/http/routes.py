@@ -12,6 +12,7 @@ from ayllin.infrastructure.auth import (
     new_session,
     valid_session,
 )
+from ayllin.infrastructure.config import browser_origins, secure_cookies
 from ayllin.presentation.http.schemas import (
     AccessTokenConnection,
     DiscordSettings,
@@ -44,7 +45,7 @@ def authenticate(request: Request, credentials: Optional[HTTPBasicCredentials] =
 def same_origin(request):
     # JSON requests plus same-origin checks prevent cross-site login/logout.
     origin = request.headers.get("origin")
-    if origin and origin != str(request.base_url).rstrip("/"):
+    if origin and origin not in browser_origins() | {str(request.base_url).rstrip("/")}:
         raise HTTPException(403, "Cross-origin request rejected")
 
 
@@ -62,7 +63,7 @@ def login(body: Login, request: Request):
         new_session(),
         max_age=MAX_AGE,
         httponly=True,
-        secure=request.url.scheme == "https",
+        secure=request.url.scheme == "https" or secure_cookies(),
         samesite="strict",
     )
     return response

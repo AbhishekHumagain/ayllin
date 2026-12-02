@@ -17,9 +17,9 @@ from ayllin.infrastructure.store import connect, initialize
 
 def mark_connected(provider):
     with connect() as db:
-        db.execute("DELETE FROM imported_items WHERE provider=?", (provider,))
+        db.execute("DELETE FROM imported_items WHERE provider=%s", (provider,))
         db.execute(
-            """INSERT INTO integrations(provider,state,next_sync) VALUES (?, 'ready',0)
+            """INSERT INTO integrations(provider,state,next_sync) VALUES (%s, 'ready',0)
                       ON CONFLICT(provider) DO UPDATE SET state='ready',next_sync=0,error=NULL,last_success=NULL,item_count=0,lease_owner=NULL,lease_until=NULL""",
             (provider,),
         )

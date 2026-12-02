@@ -34,10 +34,11 @@ def record_new_mail(db, records, baseline=False):
         if not vacancy_email(record["title"], record["context"]):
             continue
         inserted = db.execute(
-            "INSERT OR IGNORE INTO seen_vacancy_emails VALUES (?,?)", (record["external_id"], now)
+            "INSERT INTO seen_vacancy_emails VALUES (%s,%s) ON CONFLICT(external_id) DO NOTHING",
+            (record["external_id"], now),
         ).rowcount
         db.execute(
-            """INSERT INTO vacancy_email_history VALUES (?,?,?,?,?,?) ON CONFLICT(external_id)
+            """INSERT INTO vacancy_email_history VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT(external_id)
                       DO UPDATE SET title=excluded.title,sender=excluded.sender,received_at=excluded.received_at,source_url=excluded.source_url""",
             (
                 record["external_id"],
@@ -54,7 +55,7 @@ def record_new_mail(db, records, baseline=False):
         config = load("discord") or {}
         state = "pending" if config.get("enabled") else "disabled"
         db.execute(
-            "INSERT INTO notifications(id,created_at,new_count,discord_state) VALUES (?,?,?,?)",
+            "INSERT INTO notifications(id,created_at,new_count,discord_state) VALUES (%s,%s,%s,%s)",
             (str(uuid.uuid4()), now, len(new_ids), state),
         )
 
@@ -66,20 +67,20 @@ def deliver_one(transport=None):
     url = validate_webhook(config["webhook_url"])
     now = time.time()
     with connect() as db:
-        db.execute("BEGIN IMMEDIATE")
+        db.begin_write()
         # A crashed sender may already have delivered. Do not resend blindly.
         db.execute(
-            "UPDATE notifications SET discord_state='unknown',error='Delivery interrupted; inspect Discord before retrying.' WHERE discord_state='sending' AND last_attempt<?",
+            "UPDATE notifications SET discord_state='unknown',error='Delivery interrupted; inspect Discord before retrying.' WHERE discord_state='sending' AND last_attempt<%s",
             (now - 60,),
         )
         row = db.execute(
-            "SELECT * FROM notifications WHERE discord_state='pending' AND next_attempt<=? ORDER BY created_at LIMIT 1",
+            "SELECT * FROM notifications WHERE discord_state='pending' AND next_attempt<=%s ORDER BY created_at LIMIT 1",
             (now,),
         ).fetchone()
         if row is None:
             return None
         db.execute(
-            "UPDATE notifications SET discord_state='sending',last_attempt=? WHERE id=?",
+            "UPDATE notifications SET discord_state='sending',last_attempt=%s WHERE id=%s",
             (now, row["id"]),
         )
     count = row["new_count"]
@@ -119,7 +120,7 @@ def deliver_one(transport=None):
         error = "Discord delivery was not confirmed. Inspect the channel; no automatic resend."
     with connect() as db:
         db.execute(
-            "UPDATE notifications SET discord_state=?,error=?,message_id=?,next_attempt=? WHERE id=?",
+            "UPDATE notifications SET discord_state=%s,error=%s,message_id=%s,next_attempt=%s WHERE id=%s",
             (state, error, message_id, time.time() + retry, row["id"]),
         )
     log.info(

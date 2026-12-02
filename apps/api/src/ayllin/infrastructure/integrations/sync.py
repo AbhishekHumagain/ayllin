@@ -18,10 +18,10 @@ def sync_one(token_fn=access_token, reader_factory=Reader):
     now = time.time()
     owner = str(uuid.uuid4())
     with connect() as db:
-        db.execute("BEGIN IMMEDIATE")
+        db.begin_write()
         source = db.execute(
             """SELECT provider,last_success FROM integrations WHERE state!='needs_reauth'
-                               AND next_sync<=? AND (lease_until IS NULL OR lease_until<?)
+                               AND next_sync<=%s AND (lease_until IS NULL OR lease_until<%s)
                                ORDER BY next_sync LIMIT 1""",
             (now, now),
         ).fetchone()
@@ -29,24 +29,27 @@ def sync_one(token_fn=access_token, reader_factory=Reader):
             return None
         provider = source["provider"]
         db.execute(
-            "UPDATE integrations SET state='syncing',last_attempt=?,lease_owner=?,lease_until=? WHERE provider=?",
+            "UPDATE integrations SET state='syncing',last_attempt=%s,lease_owner=%s,lease_until=%s WHERE provider=%s",
             (now, owner, now + 240, provider),
         )
     try:
         records = reader_factory(provider, token_fn(provider)).read(provider)
         completed = time.time()
         with connect() as db:
-            db.execute("BEGIN IMMEDIATE")
+            db.begin_write()
             current = db.execute(
-                "SELECT lease_owner FROM integrations WHERE provider=?", (provider,)
+                "SELECT lease_owner FROM integrations WHERE provider=%s", (provider,)
             ).fetchone()
             if not current or current["lease_owner"] != owner:
                 return None
             # Replace only after an entire bounded snapshot succeeds. Failed reads retain old data.
-            db.execute("DELETE FROM imported_items WHERE provider=?", (provider,))
+            db.execute("DELETE FROM imported_items WHERE provider=%s", (provider,))
             for record in records:
                 db.execute(
-                    """INSERT OR REPLACE INTO imported_items VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+                    """INSERT INTO imported_items VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                    ON CONFLICT(provider,external_id) DO UPDATE SET kind=excluded.kind,title=excluded.title,
+                    context=excluded.context,starts_at=excluded.starts_at,ends_at=excluded.ends_at,
+                    all_day=excluded.all_day,status=excluded.status,source_url=excluded.source_url,seen_at=excluded.seen_at""",
                     (
                         provider,
                         record["external_id"],
@@ -66,11 +69,11 @@ def sync_one(token_fn=access_token, reader_factory=Reader):
 
                 record_new_mail(db, records, baseline=source["last_success"] is None)
             count = db.execute(
-                "SELECT count(*) FROM imported_items WHERE provider=?", (provider,)
+                "SELECT count(*) FROM imported_items WHERE provider=%s", (provider,)
             ).fetchone()[0]
             db.execute(
-                """UPDATE integrations SET state='connected',last_success=?,next_sync=?,item_count=?,error=NULL,
-                          lease_owner=NULL,lease_until=NULL WHERE provider=? AND lease_owner=?""",
+                """UPDATE integrations SET state='connected',last_success=%s,next_sync=%s,item_count=%s,error=NULL,
+                          lease_owner=NULL,lease_until=NULL WHERE provider=%s AND lease_owner=%s""",
                 (completed, completed + interval_seconds(provider), count, provider, owner),
             )
         log.info(
@@ -104,8 +107,8 @@ def sync_one(token_fn=access_token, reader_factory=Reader):
         )
         with connect() as db:
             db.execute(
-                """UPDATE integrations SET state=?,error=?,next_sync=?,lease_owner=NULL,lease_until=NULL
-                          WHERE provider=? AND lease_owner=?""",
+                """UPDATE integrations SET state=%s,error=%s,next_sync=%s,lease_owner=NULL,lease_until=NULL
+                          WHERE provider=%s AND lease_owner=%s""",
                 (
                     "needs_reauth" if reconnect else "error",
                     message,

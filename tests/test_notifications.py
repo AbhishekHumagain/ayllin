@@ -100,7 +100,7 @@ def test_crash_after_claim_not_retried():
     queue()
     with connect() as db:
         db.execute(
-            "UPDATE notifications SET discord_state='sending',last_attempt=?", (time.time() - 61,)
+            "UPDATE notifications SET discord_state='sending',last_attempt=%s", (time.time() - 61,)
         )
     assert deliver_one(httpx.MockTransport(lambda _: pytest.fail("Must not send"))) is None
     with connect() as db:

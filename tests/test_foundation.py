@@ -22,7 +22,7 @@ def test_scheduled_execution_persists_and_does_not_duplicate():
     initialize()  # restart initialization must preserve history and schedule
     assert tick(now + 1) is None
     with connect() as db:
-        task = db.execute("SELECT * FROM tasks WHERE id=?", (task_id,)).fetchone()
+        task = db.execute("SELECT * FROM tasks WHERE id=%s", (task_id,)).fetchone()
         assert task["state"] == "succeeded"
         assert len(json.loads(task["result"])["priorities"]) == 3
         assert db.execute("SELECT count(*) FROM tasks").fetchone()[0] == 1
@@ -32,15 +32,15 @@ def test_scheduled_execution_persists_and_does_not_duplicate():
 def test_expired_demo_execution_recovers():
     now = time.time()
     with connect() as db:
-        db.execute("UPDATE schedules SET next_run=?", (now + 1000,))
+        db.execute("UPDATE schedules SET next_run=%s", (now + 1000,))
         task_id = enqueue(db, now - 60)
         db.execute(
-            "UPDATE tasks SET state='running', attempts=1,lease_until=? WHERE id=?",
+            "UPDATE tasks SET state='running', attempts=1,lease_until=%s WHERE id=%s",
             (now - 1, task_id),
         )
     assert tick(now) == task_id
     with connect() as db:
-        task = db.execute("SELECT * FROM tasks WHERE id=?", (task_id,)).fetchone()
+        task = db.execute("SELECT * FROM tasks WHERE id=%s", (task_id,)).fetchone()
         assert task["attempts"] == 2
         assert task["state"] == "succeeded"
 
@@ -48,16 +48,16 @@ def test_expired_demo_execution_recovers():
 def test_recovery_attempts_are_bounded():
     now = time.time()
     with connect() as db:
-        db.execute("UPDATE schedules SET next_run=?", (now + 1000,))
+        db.execute("UPDATE schedules SET next_run=%s", (now + 1000,))
         task_id = enqueue(db, now)
         db.execute(
-            "UPDATE tasks SET state='running',attempts=3,lease_until=? WHERE id=?",
+            "UPDATE tasks SET state='running',attempts=3,lease_until=%s WHERE id=%s",
             (now - 1, task_id),
         )
     assert tick(now) is None
     with connect() as db:
         assert (
-            db.execute("SELECT state FROM tasks WHERE id=?", (task_id,)).fetchone()[0] == "failed"
+            db.execute("SELECT state FROM tasks WHERE id=%s", (task_id,)).fetchone()[0] == "failed"
         )
 
 
@@ -82,6 +82,10 @@ def test_live_mode_fails_closed(monkeypatch):
 
 
 def test_backup_restore(tmp_path):
+    import os
+
+    if os.environ.get("AYLLIN_TEST_POSTGRES_URL"):
+        pytest.skip("SQLite file backup is tested in the SQLite run.")
     from scripts.database import copy_database
 
     tick()
