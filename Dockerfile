@@ -13,6 +13,7 @@ COPY apps/api/src ./apps/api/src
 RUN uv sync --frozen --no-dev
 COPY --from=web /web/dist ./apps/web/dist
 COPY docs/STATUS.md ./docs/STATUS.md
+COPY ops/hostinger ./ops/hostinger
 RUN useradd --uid 10001 --create-home ayllin && mkdir /data && chown ayllin:ayllin /data
 USER 10001:10001
 ENV AYLLIN_DATA_DIR=/data PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1

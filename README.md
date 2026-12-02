@@ -57,7 +57,7 @@ Gmail imports metadata from the latest 50 inbox messages. With a saved local job
 
 Read [architecture](docs/ARCHITECTURE.md), [operations and migration](docs/OPERATIONS.md), [security](SECURITY.md), and [local voice](docs/LOCAL_VOICE.md).
 
-The Docker image builds React and serves it from FastAPI; Compose runs separate API and worker processes with a shared SQLite volume. `docker compose up --build` starts an **empty** container data volume: local credentials are not copied into the image. The base image omits optional voice weights and engine.
+The Docker image builds React and serves it from FastAPI. Local Compose runs separate API and worker processes with shared SQLite storage. The [Hostinger stack](ops/hostinger/README.md) adds a private PostgreSQL container, existing Nginx integration, Vercel frontend proxying and CI/CD. `docker compose up --build` starts an **empty** container data volume: local credentials are not copied into the image. The base image omits optional voice weights and engine.
 
 This is a hardened **single-owner, single-host** foundation. Public deployment still requires TLS, tested backups and restore, deployment-specific access controls, monitoring, and device validation. Android’s custom “Hey Ayllin” wake word is not implemented. Local voice model licensing restricts commercial use; review the voice documentation before redistribution.
 

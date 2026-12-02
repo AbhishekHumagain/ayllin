@@ -7,8 +7,8 @@ web:
 start: web
 	./scripts/start
 check:
-	uv run --frozen ruff check apps/api tests scripts
-	uv run --frozen ruff format --check apps/api tests scripts
+	uv run --frozen ruff check apps/api tests scripts ops/hostinger
+	uv run --frozen ruff format --check apps/api tests scripts ops/hostinger
 	npm run typecheck --prefix apps/web
 	npm run format:check --prefix apps/web
 test: web

@@ -1,0 +1,87 @@
+name: ayllin
+x-app: &app
+  image: ${AYLLIN_IMAGE:?Set AYLLIN_IMAGE to an immutable image tag}
+  restart: unless-stopped
+  env_file: .env
+  environment:
+    AYLLIN_DATA_DIR: /data
+    AYLLIN_MODE: read_only
+    AYLLIN_SECURE_COOKIES: 'true'
+  volumes:
+    - app-data:/data
+  read_only: true
+  tmpfs:
+    - /tmp:size=32m
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  pids_limit: 128
+  stop_grace_period: 20s
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: '3'
+services:
+  ayllin-db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ayllin
+      POSTGRES_USER: ayllin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a private database password}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks: [database]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U ayllin -d ayllin']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    mem_limit: 512m
+    cpus: 0.5
+    pids_limit: 128
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+  ayllin-api:
+    <<: *app
+    networks: [database, outbound, edge]
+    expose: ['8000']
+    depends_on:
+      ayllin-db:
+        condition: service_healthy
+    mem_limit: 384m
+    cpus: 0.5
+    healthcheck:
+      test: [CMD, /app/.venv/bin/python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+  ayllin-worker:
+    <<: *app
+    command: [.venv/bin/python, -m, ayllin.worker]
+    networks: [database, outbound]
+    depends_on:
+      ayllin-api:
+        condition: service_healthy
+    mem_limit: 256m
+    cpus: 0.5
+    healthcheck:
+      test: [CMD, /app/.venv/bin/python, -c, "import time; from ayllin.infrastructure.store import connect; c=connect(); db=c.__enter__(); row=db.execute('SELECT heartbeat FROM worker_health WHERE id=1').fetchone(); assert row and time.time()-row[0]<15"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+networks:
+  database:
+    internal: true
+  outbound: {}
+  edge:
+    external: true
+    name: ${AYLLIN_EDGE_NETWORK:?Set the existing Nginx Docker network}
+volumes:
+  postgres-data:
+  app-data:

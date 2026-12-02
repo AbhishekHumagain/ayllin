@@ -11,12 +11,12 @@ flowchart LR
   Adapters[SQLite and local file adapters] -. implement .-> Ports
   Services --> Domain[Pure matching policies]
   Worker[Background worker] --> Providers[GET-only provider readers]
-  Worker --> SQLite[(Private SQLite database)]
+  Worker --> SQLite[(Private database)]
   Adapters --> SQLite
   Worker --> Discord[Discord count-only outbox]
 ```
 
-The React frontend and Android companion share the authenticated `/api` contract. FastAPI serves the compiled React distribution from the same origin. API and worker processes share a single local SQLite database; network-mounted SQLite storage and horizontal scaling are unsupported.
+The React frontend and Android companion share the authenticated `/api` contract. FastAPI serves the compiled React distribution from the same origin. Local API and worker processes share SQLite. Hosted deployments use a separate PostgreSQL service selected by `AYLLIN_DATABASE_URL`. Profile and credential files remain on a private shared app-data volume. Network-mounted SQLite storage is unsupported.
 
 ## Python dependency direction
 
@@ -24,7 +24,7 @@ The React frontend and Android companion share the authenticated `/api` contract
 
 `application` contains `JobEmailService`, `DashboardService`, `VoiceService`, `AccountService` and `SpeechService`. Services receive narrow structural `Protocol` ports through constructors and run with in-memory fakes in tests. They contain no filesystem, SQL, FastAPI or network imports.
 
-`infrastructure` implements those ports with SQLite/local files, private OAuth credential storage, source snapshots and Piper. Source readers have bounded pagination, fixed origins, GET-only calls and timeouts. The worker owns source leases and atomic snapshot replacement; failed imports preserve the previous snapshot. The durable Discord outbox suppresses repeats and does not retry ambiguous sends automatically.
+`infrastructure` implements those ports with database/local-file adapters, private OAuth credential storage, source snapshots and Piper. Source readers have bounded pagination, fixed origins, GET-only calls and timeouts. The worker owns source leases and atomic snapshot replacement; failed imports preserve the previous snapshot. The durable Discord outbox suppresses repeats and does not retry ambiguous sends automatically.
 
 `presentation/http` defines request schemas, authentication dependencies, routing, response translation and the application factory. It contains no SQL or credential file access. `bootstrap.py` is the composition root that chooses concrete adapters. Authentication is an outer HTTP concern and uses the local credential adapter directly.
 
@@ -45,3 +45,7 @@ The Android UI still uses a single Activity and platform services; a full Androi
 ## Explicit limits
 
 Single-owner sessions use a password-bound HMAC cookie; they are not OIDC, multi-user identity, device enrollment or per-session revocation. Login throttling is bounded and process-local. SQLite leases provide local coordination, not guaranteed exactly-once delivery. Voice summaries use deterministic templates. Wake-word activation, continuous listening, background Android notification mirroring and autonomous account writes are unimplemented.
+
+## Hosted deployment and CI/CD
+
+The Hostinger Compose project isolates PostgreSQL on an internal network, limits app containers, and joins only the API to the existing reverse proxy network. Vercel proxies same-origin API requests to the HTTPS backend. A dedicated outbound self-hosted GitHub runner can invoke only the root-owned Ayllin deployment command through sudo; it does not join the Docker group. Image publication follows successful CI, and production deployment stays disabled until server bootstrap is verified. See `ops/hostinger/README.md`.

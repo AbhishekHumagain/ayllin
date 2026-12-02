@@ -19,3 +19,11 @@ apps/web/*
 docs/*
 !docs/STATUS.md
 **/__pycache__/
+
+!ops/
+ops/*
+!ops/hostinger/
+ops/hostinger/*
+!ops/hostinger/*.py
+!ops/hostinger/*.sh
+!ops/hostinger/compose.yaml

@@ -12,8 +12,8 @@ from ayllin.infrastructure.job_repository import LocalJobRepository
 from ayllin.infrastructure.projections import (
     LocalNotificationStatus,
     MarkdownProjectNotes,
-    SqliteActivityRepository,
-    SqliteImportOverview,
+    StoredActivityRepository,
+    StoredImportOverview,
 )
 
 
@@ -24,14 +24,14 @@ class Services:
     voice: VoiceService
     accounts: AccountService
     speech: SpeechService
-    imports: SqliteImportOverview
+    imports: StoredImportOverview
     notifications: LocalNotificationStatus
 
 
 def build_services() -> Services:
-    imports = SqliteImportOverview()
+    imports = StoredImportOverview()
     jobs = JobEmailService(LocalJobRepository(), imports, LocalNotificationStatus())
-    dashboard = DashboardService(imports, jobs, SqliteActivityRepository())
+    dashboard = DashboardService(imports, jobs, StoredActivityRepository())
     notes = MarkdownProjectNotes(Path("docs/STATUS.md"))
     return Services(
         jobs,

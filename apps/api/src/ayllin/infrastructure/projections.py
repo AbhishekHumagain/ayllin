@@ -8,7 +8,7 @@ from ayllin.infrastructure.integrations import sync
 from ayllin.infrastructure.store import connect
 
 
-class SqliteImportOverview:
+class StoredImportOverview:
     def overview(self):
         return sync.overview()
 
@@ -18,7 +18,7 @@ class LocalNotificationStatus:
         return notifications.status()
 
 
-class SqliteActivityRepository:
+class StoredActivityRepository:
     def worker_activity(self):
         with connect() as db:
             row = db.execute("SELECT heartbeat FROM worker_health WHERE id=1").fetchone()

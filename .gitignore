@@ -40,3 +40,6 @@ htmlcov/
 /docs/CONNECT_ACCOUNTS.md
 /android/PROJECT_STATUS.md
 /apps/android/PROJECT_STATUS.md
+# VPS deployment state and database backups
+ops/hostinger/backups/
+*.dump
