@@ -205,16 +205,16 @@ class MainActivity : Activity(), RecognitionListener {
         action(voicePage, "Stop listening & speaking") { generation++; stopListening(); stopAudio(); setBusy(false); connectButton.isEnabled = true; status.text = "Stopped. Microphone is off." }
         gap(voicePage, 24); val response = card(voicePage); label(response, "AYLLIN’S RESPONSE", 10f, accent).letterSpacing = .12f
         gap(response, 12); answer = label(response, "A clear answer, right here.", 19f)
-        gap(voicePage, 8); label(voicePage, "Tap-to-talk is available. “Hey Aylliln” wake-word activation is still planned.", 12f, muted)
+        gap(voicePage, 8); label(voicePage, "Tap-to-talk is available. “Hey Ayllin” wake-word activation is still planned.", 12f, muted)
 
         label(settingsPage, "MAKE IT YOURS", 10f, accent).letterSpacing = .15f
         gap(settingsPage, 12); label(settingsPage, "Your connection.", 30f, ink, true)
         gap(settingsPage, 8); label(settingsPage, "Keep your workspace close and your credentials private.", 13f, muted)
         gap(settingsPage, 24); val server = card(settingsPage)
         label(server, "Ayllin workspace", 18f, ink, true)
-        demo = toggle(server, "Preview with demo replies", true)
+        demo = toggle(server, "Preview with demo replies", false)
         label(server, "Server address", 12f, muted)
-        baseUrl = field(server, "https://your-ayllin-server").apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI; isSingleLine = true }
+        baseUrl = field(server, BuildConfig.DEFAULT_API_URL).apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI; isSingleLine = true; setText(BuildConfig.DEFAULT_API_URL) }
         label(server, "Dashboard password", 12f, muted)
         password = field(server, "Enter locally", true).apply { isSingleLine = true }
         label(server, "Username: ayllin · Password clears when you leave the app.", 11f, muted)
@@ -235,7 +235,7 @@ class MainActivity : Activity(), RecognitionListener {
         label(speech, "On-device recognition is preferred. Enabling fallback may send speech to your phone’s speech provider. Your selected text-to-speech voice may also use a network.", 12f, muted)
         gap(speech, 10); label(speech, "Microphone capture stops when you leave the app. No audio recordings or password are saved.", 12f, muted)
         val help = card(settingsPage); label(help, "Connecting over USB?", 16f, ink, true)
-        label(help, "With an active adb reverse tunnel, use http://127.0.0.1:8000 in this debug build. Untethered access needs your private HTTPS endpoint.", 12f, muted)
+        label(help, "The deployed HTTPS API is selected by default. For local development with adb reverse, debug builds also allow http://127.0.0.1:8000.", 12f, muted)
         demo.setOnCheckedChangeListener { _, _ -> generation++; stopListening(); stopAudio(); setBusy(false); connectButton.isEnabled = true; connectButton.text = "Connect & refresh workspace"; updateMode() }
         updateMode(); showPage(0)
     }
