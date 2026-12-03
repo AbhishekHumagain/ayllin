@@ -10,7 +10,7 @@ COPY --from=ghcr.io/astral-sh/uv:0.9.13 /uv /usr/local/bin/uv
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
 COPY apps/api/src ./apps/api/src
-RUN uv sync --frozen --no-dev
+RUN uv sync --frozen --no-dev --extra voice
 COPY --from=web /web/dist ./apps/web/dist
 COPY docs/STATUS.md ./docs/STATUS.md
 COPY ops/hostinger ./ops/hostinger
