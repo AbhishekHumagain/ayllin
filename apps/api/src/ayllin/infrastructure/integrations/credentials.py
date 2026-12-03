@@ -26,6 +26,10 @@ def load(provider):
 
 def save(provider, value):
     path = credential_path(provider)
+    write_private_json(path, value)
+
+
+def write_private_json(path, value):
     fd, temporary = tempfile.mkstemp(dir=str(path.parent))
     try:
         with os.fdopen(fd, "w") as handle:

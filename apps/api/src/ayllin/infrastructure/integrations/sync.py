@@ -20,7 +20,7 @@ def sync_one(token_fn=access_token, reader_factory=Reader):
     with connect() as db:
         db.begin_write()
         source = db.execute(
-            """SELECT provider,last_success FROM integrations WHERE state!='needs_reauth'
+            """SELECT provider,last_success FROM integrations WHERE state NOT IN ('needs_reauth','paused')
                                AND next_sync<=%s AND (lease_until IS NULL OR lease_until<%s)
                                ORDER BY next_sync LIMIT 1""",
             (now, now),

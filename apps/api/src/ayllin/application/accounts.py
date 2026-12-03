@@ -55,6 +55,9 @@ class SpeechService:
     def __init__(self, engine: SpeechEngine):
         self.engine = engine
 
+    def status(self):
+        return self.engine.status()
+
     def synthesize(self, text: str) -> bytes:
         try:
             return self.engine.synthesize(text)

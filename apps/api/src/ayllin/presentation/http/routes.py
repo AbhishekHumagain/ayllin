@@ -15,6 +15,7 @@ from ayllin.infrastructure.auth import (
 from ayllin.infrastructure.config import browser_origins, secure_cookies
 from ayllin.presentation.http.schemas import (
     AccessTokenConnection,
+    ConnectionImport,
     DiscordSettings,
     Login,
     SpeechText,
@@ -169,3 +170,16 @@ def local_speech(body: SpeechText, request: Request, services: Services = Depend
         media_type="audio/wav",
         headers={"X-Ayllin-Voice": "ryan-local"},
     )
+
+
+@router.get("/api/voice/status", dependencies=[Depends(authenticate)])
+def voice_status(services: Services = Depends(get_services)):
+    return services.speech.status()
+
+
+@router.post("/api/connections/import", dependencies=[Depends(authenticate)])
+def import_connections(
+    body: ConnectionImport, request: Request, services: Services = Depends(get_services)
+):
+    same_origin(request)
+    return services.transfer.restore(body.credentials, body.profile)

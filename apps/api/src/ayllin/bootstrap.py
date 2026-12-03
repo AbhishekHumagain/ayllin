@@ -4,10 +4,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ayllin.application.accounts import AccountService, SpeechService
+from ayllin.application.connection_transfer import ConnectionTransferService
 from ayllin.application.dashboard import DashboardService
 from ayllin.application.jobs import JobEmailService
 from ayllin.application.voice import VoiceService
 from ayllin.infrastructure.accounts import LocalAccountRepository, PiperSpeechEngine
+from ayllin.infrastructure.connection_transfer import LocalConnectionImporter
 from ayllin.infrastructure.job_repository import LocalJobRepository
 from ayllin.infrastructure.projections import (
     LocalNotificationStatus,
@@ -26,6 +28,7 @@ class Services:
     speech: SpeechService
     imports: StoredImportOverview
     notifications: LocalNotificationStatus
+    transfer: ConnectionTransferService
 
 
 def build_services() -> Services:
@@ -41,4 +44,5 @@ def build_services() -> Services:
         SpeechService(PiperSpeechEngine()),
         imports,
         LocalNotificationStatus(),
+        ConnectionTransferService(LocalConnectionImporter()),
     )

@@ -103,5 +103,8 @@ class LocalAccountRepository:
 
 
 class PiperSpeechEngine:
+    def status(self):
+        return speech.status()
+
     def synthesize(self, text):
         return speech.synthesize(text)
