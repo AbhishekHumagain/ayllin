@@ -60,6 +60,7 @@ class MainActivity : Activity(), RecognitionListener {
     private lateinit var focusTitle: TextView
     private lateinit var focusDetail: TextView
     private lateinit var connectButton: Button
+    private lateinit var connectionDetail: TextView
     private val navButtons = mutableListOf<Button>()
     private val ink = Color.rgb(239, 240, 234)
     private val muted = Color.rgb(153, 157, 151)
@@ -215,10 +216,11 @@ class MainActivity : Activity(), RecognitionListener {
         demo = toggle(server, "Preview with demo replies", false)
         label(server, "Server address", 12f, muted)
         baseUrl = field(server, BuildConfig.DEFAULT_API_URL).apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI; isSingleLine = true; setText(BuildConfig.DEFAULT_API_URL) }
-        label(server, "Dashboard password", 12f, muted)
-        password = field(server, "Enter locally", true).apply { isSingleLine = true }
+        label(server, "Cloud workspace password", 12f, muted)
+        password = field(server, "Same password as the deployed website", true).apply { isSingleLine = true }
         label(server, "Username: ayllin · Password clears when you leave the app.", 11f, muted)
         connectButton = action(server, "Connect & refresh workspace", true) { refreshWorkspace() }
+        connectionDetail = label(server, "Enter your cloud password above, then connect. No USB tunnel is needed.", 13f, muted)
         val speech = card(settingsPage); label(speech, "Voice & privacy", 18f, ink, true)
         speak = toggle(speech, "Read replies aloud", true)
         serverVoice = toggle(speech, "Natural English male voice · Ayllin server", getPreferences(MODE_PRIVATE).getBoolean("local_male_voice", true))
@@ -237,7 +239,7 @@ class MainActivity : Activity(), RecognitionListener {
         val help = card(settingsPage); label(help, "Connecting over USB?", 16f, ink, true)
         label(help, "The deployed HTTPS API is selected by default. For local development with adb reverse, debug builds also allow http://127.0.0.1:8000.", 12f, muted)
         demo.setOnCheckedChangeListener { _, _ -> generation++; stopListening(); stopAudio(); setBusy(false); connectButton.isEnabled = true; connectButton.text = "Connect & refresh workspace"; updateMode() }
-        updateMode(); showPage(0)
+        updateMode(); showPage(2)
     }
 
     private fun refreshWorkspace() {
@@ -250,8 +252,8 @@ class MainActivity : Activity(), RecognitionListener {
             val local = BuildConfig.DEBUG && uri.scheme == "http" && uri.host in listOf("10.0.2.2", "127.0.0.1", "localhost")
             require((uri.scheme == "https" || local) && !uri.host.isNullOrBlank() && uri.userInfo == null && uri.query == null && uri.fragment == null && (uri.path.isNullOrEmpty() || uri.path == "/"))
             require(secret.isNotBlank())
-        } catch (_: Exception) { Toast.makeText(this, "Enter a valid server address and dashboard password.", Toast.LENGTH_LONG).show(); return }
-        setBusy(true); connectButton.isEnabled = false; connectButton.text = "Connecting…"
+        } catch (_: Exception) { connectionDetail.text = "Enter a valid HTTPS API address and your cloud workspace password."; return }
+        setBusy(true); connectButton.isEnabled = false; connectButton.text = "Connecting…"; connectionDetail.text = "Checking your workspace…"
         val requestGeneration = generation
         executor.execute {
             var connection: HttpURLConnection? = null
@@ -259,16 +261,26 @@ class MainActivity : Activity(), RecognitionListener {
                 val client = URL("$address/api/dashboard").openConnection() as HttpURLConnection
                 connection = client; client.instanceFollowRedirects = false; client.connectTimeout = 10000; client.readTimeout = 15000
                 client.setRequestProperty("Authorization", "Basic " + Base64.encodeToString("ayllin:$secret".toByteArray(Charsets.UTF_8), Base64.NO_WRAP))
-                check(client.responseCode == 200) { if (client.responseCode == 401) "Check your dashboard password." else "Your workspace could not be reached." }
+                ConnectionErrors.check(client.responseCode)
                 val payload = client.inputStream.bufferedReader().use { reader ->
                     val chars = CharArray(131073); var total = 0
                     while (total < chars.size) { val n = reader.read(chars, total, chars.size - total); if (n < 0) break; total += n }
                     require(total < chars.size); JSONObject(String(chars, 0, total))
                 }
+                val sourceStates = payload.optJSONArray("sources")
+                val accounts = (0 until (sourceStates?.length() ?: 0)).mapNotNull { index ->
+                    sourceStates?.optJSONObject(index)?.let { source ->
+                        val provider = source.optString("provider")
+                        if (provider in listOf("gmail", "linkedin")) "$provider: ${source.optString("state").replace('_', ' ')}" else null
+                    }
+                }.joinToString(" · ")
+                val voiceState = checkServerVoice(address, secret)
                 runOnUiThread {
                     if (active && requestGeneration == generation) {
                         setBusy(false); connectButton.isEnabled = true; connectButton.text = "Refresh workspace"
-                        connectionLabel.text = if (payload.optBoolean("worker_healthy")) "● Connected · Worker online" else "Connected · Worker needs attention"
+                        connectionDetail.text = "Connected. $accounts\n$voiceState"
+                        voiceDescription.text = voiceState
+                        connectionLabel.text = (if (payload.optBoolean("worker_healthy")) "● Connected · Worker online" else "Connected · Worker needs attention") + "\n$accounts\n$voiceState"
                         emailCount.text = payload.optInt("job_count").toString()
                         val alerts = payload.optJSONObject("notifications")
                         alertState.text = if (alerts?.optBoolean("enabled") == true) "On" else "Off"
@@ -278,10 +290,35 @@ class MainActivity : Activity(), RecognitionListener {
                         showPage(0)
                     }
                 }
-            } catch (_: Exception) {
-                runOnUiThread { if (active && requestGeneration == generation) { setBusy(false); connectButton.isEnabled = true; connectButton.text = "Try connecting again"; connectionLabel.text = "Connection unavailable · Check Settings"; Toast.makeText(this, "Cannot connect. Check your server address, password, and USB or private network connection.", Toast.LENGTH_LONG).show() } }
+            } catch (error: Exception) {
+                val message = ConnectionErrors.describe(error)
+                runOnUiThread { if (active && requestGeneration == generation) { setBusy(false); connectButton.isEnabled = true; connectButton.text = "Try connecting again"; connectionLabel.text = "Not connected · Open Settings"; connectionDetail.text = message; showPage(2) } }
             } finally { connection?.disconnect() }
         }
+    }
+
+    private fun checkServerVoice(address: String, secret: String): String {
+        var connection: HttpURLConnection? = null
+        return try {
+            val client = URL("$address/api/voice/status").openConnection() as HttpURLConnection
+            connection = client; client.instanceFollowRedirects = false
+            client.connectTimeout = 5000; client.readTimeout = 5000
+            client.setRequestProperty("Authorization", "Basic " + Base64.encodeToString("ayllin:$secret".toByteArray(Charsets.UTF_8), Base64.NO_WRAP))
+            if (client.responseCode != 200) "Text is connected. Server voice status is unavailable."
+            else {
+                val body = client.inputStream.bufferedReader().use { it.readTextBounded(4096) }
+                if (JSONObject(body).optBoolean("ready")) "English male server voice is ready."
+                else "Text is connected. Install the server voice on Hostinger to enable speech."
+            }
+        } catch (_: Exception) { "Text is connected. Voice readiness could not be checked." }
+        finally { connection?.disconnect() }
+    }
+
+    private fun java.io.Reader.readTextBounded(limit: Int): String {
+        val buffer = CharArray(limit + 1); var total = 0
+        while (total < buffer.size) { val count = read(buffer, total, buffer.size - total); if (count < 0) break; total += count }
+        require(total <= limit)
+        return String(buffer, 0, total)
     }
 
     private fun stopAudio() {
@@ -312,7 +349,7 @@ class MainActivity : Activity(), RecognitionListener {
                 connection.setRequestProperty("Content-Type","application/json")
                 connection.setRequestProperty("Authorization","Basic " + Base64.encodeToString("ayllin:$secret".toByteArray(Charsets.UTF_8),Base64.NO_WRAP))
                 connection.outputStream.use { it.write(JSONObject().put("text",text.take(1500)).toString().toByteArray(Charsets.UTF_8)) }
-                check(connection.responseCode == 200)
+                ConnectionErrors.check(connection.responseCode, speech = true)
                 check(connection.contentType?.startsWith("audio/wav") == true)
                 val output = ByteArrayOutputStream()
                 connection.inputStream.use { input ->
@@ -337,8 +374,9 @@ class MainActivity : Activity(), RecognitionListener {
                         } catch (_: Exception) { stopAudio(); setBusy(false); status.text = "Audio playback failed. Text reply is available." }
                     } else if (active && requestGeneration == generation) setBusy(false)
                 }
-            } catch (_: Exception) {
-                runOnUiThread { if (active && requestGeneration == generation) { setBusy(false); status.text = "Local male voice unavailable. Check your Ayllin server connection. Text reply is available." } }
+            } catch (error: Exception) {
+                val message = ConnectionErrors.describe(error)
+                runOnUiThread { if (active && requestGeneration == generation) { setBusy(false); status.text = "$message Text reply is available." } }
             } finally { client?.disconnect() }
         }
     }
@@ -430,7 +468,7 @@ class MainActivity : Activity(), RecognitionListener {
             val debugLoopback = BuildConfig.DEBUG && uri.scheme == "http" && uri.host in listOf("10.0.2.2", "127.0.0.1", "localhost")
             require((uri.scheme == "https" || debugLoopback) && !uri.host.isNullOrBlank() && uri.userInfo == null && uri.query == null && uri.fragment == null && (uri.path.isNullOrEmpty() || uri.path == "/"))
         } catch (_: Exception) { status.text = "Use your private HTTPS server address. Debug builds also allow explicit emulator/USB loopback HTTP."; return }
-        if (secret.isBlank()) { status.text = "Enter the existing Ayllin dashboard password locally."; return }
+        if (secret.isBlank()) { connectionDetail.text = "Enter your cloud workspace password, then connect. It clears when you leave the app."; showPage(2); return }
         (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(question.windowToken, 0)
         setBusy(true); status.text = "Asking your Ayllin server…"
         val requestGeneration = generation
@@ -446,7 +484,7 @@ class MainActivity : Activity(), RecognitionListener {
                 connection.setRequestProperty("Authorization", "Basic $auth")
                 connection.outputStream.use { it.write(JSONObject().put("query", query).put("language", responseLanguage).toString().toByteArray(Charsets.UTF_8)) }
                 val code = connection.responseCode
-                if (code != 200) throw IllegalStateException(if (code == 401) "Sign-in failed. Check your dashboard password." else "Ayllin could not answer. HTTP $code.")
+                ConnectionErrors.check(code)
                 val response = connection.inputStream.bufferedReader().use { reader ->
                     val buffer = CharArray(32769); var total = 0
                     while (total < buffer.size) { val count = reader.read(buffer, total, buffer.size - total); if (count < 0) break; total += count }
@@ -456,7 +494,7 @@ class MainActivity : Activity(), RecognitionListener {
                 val reply = JSONObject(response).getString("answer")
                 runOnUiThread { if (active && requestGeneration == generation) { setBusy(false); present(reply) } }
             } catch (error: Exception) {
-                val message = if (error is IllegalStateException) error.message else "Cannot reach Ayllin. Check the server, private connection, and certificate."
+                val message = ConnectionErrors.describe(error)
                 runOnUiThread { if (active && requestGeneration == generation) { setBusy(false); status.text = message } }
             } finally { connection?.disconnect() }
         }
@@ -506,7 +544,17 @@ class MainActivity : Activity(), RecognitionListener {
     override fun onEndOfSpeech() { if (active) status.text = "Processing speech…" }
     override fun onPartialResults(results: Bundle?) {}
     override fun onEvent(type: Int, params: Bundle?) {}
-    override fun onStart() { super.onStart(); active = true; if (::ask.isInitialized) { setBusy(false); connectButton.isEnabled = true; connectButton.text = "Connect & refresh workspace" } }
+    override fun onStart() {
+        super.onStart(); active = true
+        if (::ask.isInitialized) {
+            setBusy(false); connectButton.isEnabled = true; connectButton.text = "Connect & refresh workspace"
+            if (!demo.isChecked && password.text.isBlank()) {
+                connectionLabel.text = "Not connected · Sign in in Settings"
+                connectionDetail.text = "Enter the cloud workspace password used on the website, then connect. For privacy, it clears when you leave the app."
+                showPage(2)
+            }
+        }
+    }
     override fun onStop() {
         active = false; generation++; stopListening(); stopAudio()
         if (::password.isInitialized) password.text.clear()

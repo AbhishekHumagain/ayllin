@@ -23,8 +23,12 @@ adb devices
 adb reverse tcp:8000 tcp:8000
 ```
 
-Start Ayllin from the repository root with `make start`. In the app, turn off sample mode and use `http://127.0.0.1:8000` for a physical phone with USB forwarding. For an emulator use `http://10.0.2.2:8000`. These HTTP loopback exceptions exist only in debug builds. Use HTTPS for remote servers and release builds.
+Version 0.5.1 opens Settings when sign-in is needed. The deployed HTTPS API is already selected: `https://api.ayllin.abhishekhumagain.com.np`. Leave demo mode off, enter the **cloud workspace password used on the website**, and tap **Connect & refresh workspace**. Successful connections show Gmail/LinkedIn states and server voice readiness. Failures stay visible with a specific password, DNS, timeout, certificate or HTTP error instead of a generic toast.
 
-Username is `ayllin`; enter your existing dashboard password locally. Passwords remain in memory and clear when you leave the app. Android speech recognition may use the selected device provider; voice availability depends on installed services. Server speech uses the optional local Piper engine/model; see the repository’s `docs/LOCAL_VOICE.md`.
+Username is `ayllin`. Passwords remain in memory and clear when you leave the app; reopening prompts for sign-in. Website browser sessions do not automatically sign in the native app. No password is embedded or saved.
+
+For local development only, start Ayllin with `make start` and use `http://127.0.0.1:8000` with USB forwarding, or `http://10.0.2.2:8000` in an emulator. HTTP loopback exceptions exist only in debug builds. The deployed HTTPS API needs no USB forwarding.
+
+Android speech recognition depends on installed services. Server speech uses Piper and the model on the hosted API; see `docs/LOCAL_VOICE.md`. A missing server model does not block typed questions or the dashboard.
 
 The new package installs alongside the old Lumi package rather than replacing it. Reconfigure connection settings in Ayllin; the old app’s username will no longer authenticate. The debug APK and lint are checked in CI. Release signing, device enrollment and physical-device regression testing remain release work.
