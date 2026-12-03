@@ -58,7 +58,7 @@ export function Login({ onSuccess }: { onSuccess: () => void }) {
           onChange={(e) => setPassword(e.target.value)}
         />
         <small>
-          Use your existing local dashboard password. Username: ayllin.
+          Use your server’s workspace password. Username: ayllin.
         </small>
         {error && (
           <p role="alert" className="error">
