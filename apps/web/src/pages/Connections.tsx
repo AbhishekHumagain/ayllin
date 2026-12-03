@@ -98,9 +98,25 @@ export function Connections({
         <section className="panel">
           <h2>Authorize an account</h2>
           <p>
-            Run authorization on the computer hosting Ayllin, with its worker
-            running.
+            Connections belong to the server you are using. Accounts connected
+            on your Mac do not automatically appear on the deployed server.
           </p>
+          <Label>MOVE EXISTING GMAIL AND LINKEDIN CONNECTIONS</Label>
+          <p>
+            Stop the local worker, then run this from your updated Ayllin
+            project on your Mac. Enter the cloud workspace password in the
+            terminal.
+          </p>
+          <pre>
+            uv run --frozen python -m ayllin.transfer --include-profile
+            --source-worker-stopped
+          </pre>
+          <p className="fine-print">
+            This transfers existing account access and your matching profile
+            over HTTPS. Local imports are paused after success. Resume PDFs,
+            past email snapshots and Discord settings are not transferred.
+          </p>
+          <p>For a new account, authorize locally first:</p>
           <Label>GMAIL</Label>
           <pre>
             uv run --frozen python -m ayllin.connect gmail --client-file
@@ -115,7 +131,7 @@ export function Connections({
             Google requires a Desktop OAuth client with Gmail API enabled and
             your address added as a test user while the app is testing. Outlook
             requires delegated Mail.ReadBasic and Calendars.ReadBasic. Your
-            existing credentials survive this migration.
+            credentials remain in the private data directory.
           </p>
           <form
             onSubmit={(e) => {
@@ -146,7 +162,7 @@ export function Connections({
               disabled.
             </small>
             <button className="primary" disabled={!!busy}>
-              Save locally
+              Save on this server
               <Link2 size={16} />
             </button>
           </form>

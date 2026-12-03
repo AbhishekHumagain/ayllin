@@ -57,9 +57,7 @@ export function Login({ onSuccess }: { onSuccess: () => void }) {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
-        <small>
-          Use your server’s workspace password. Username: ayllin.
-        </small>
+        <small>Use your server’s workspace password. Username: ayllin.</small>
         {error && (
           <p role="alert" className="error">
             {error}

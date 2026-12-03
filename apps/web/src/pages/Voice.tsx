@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { AudioLines, ArrowUpRight, Mic } from "lucide-react";
-import { post } from "../api";
+import { api, post } from "../api";
 import { Label } from "../components/ui";
 export function Voice() {
   const [query, setQuery] = useState("");
@@ -8,6 +8,22 @@ export function Voice() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [audio, setAudio] = useState(false);
+  const [voiceRevision, setVoiceRevision] = useState(0);
+  const [voice, setVoice] = useState<{ ready: boolean; name: string } | null>(
+    null,
+  );
+  useEffect(() => {
+    const controller = new AbortController();
+    api<{ ready: boolean; name: string }>("/voice/status", {
+      signal: controller.signal,
+    })
+      .then(setVoice)
+      .catch((e) => {
+        if (e.name !== "AbortError")
+          setVoice({ ready: false, name: "Server voice" });
+      });
+    return () => controller.abort();
+  }, [voiceRevision]);
   const player = useRef<HTMLAudioElement | null>(null);
   const objectUrl = useRef<string | null>(null);
   useEffect(
@@ -35,10 +51,14 @@ export function Voice() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ text: result.answer.slice(0, 1500) }),
         });
-        if (!response.ok)
+        if (!response.ok) {
+          const failure = await response.json().catch(() => ({}));
           throw new Error(
-            "Text reply is ready. Local voice is unavailable; check the server voice setup.",
+            typeof failure.detail === "string"
+              ? failure.detail
+              : "Text reply is ready. Server voice is currently unavailable.",
           );
+        }
         if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
         objectUrl.current = URL.createObjectURL(await response.blob());
         player.current = new Audio(objectUrl.current);
@@ -114,11 +134,26 @@ export function Voice() {
             <input
               type="checkbox"
               checked={audio}
+              disabled={!voice?.ready || busy}
               onChange={(e) => setAudio(e.target.checked)}
             />
-            Read replies aloud with the local male voice
+            Read replies aloud with the English male voice
           </label>
         </form>
+        <p className="fine-print" role="status">
+          {voice === null
+            ? "Checking server voice…"
+            : voice.ready
+              ? "English male server voice is ready."
+              : "Voice is not set up on this server yet. Text replies are available."}{" "}
+          <button
+            className="text-button"
+            type="button"
+            onClick={() => setVoiceRevision((n) => n + 1)}
+          >
+            Refresh voice status
+          </button>
+        </p>
         {answer && (
           <div className="voice-answer" role="status">
             <Label>AYLLIN</Label>
