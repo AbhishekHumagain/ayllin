@@ -18,6 +18,7 @@ from ayllin.presentation.http.schemas import (
     ConnectionImport,
     DiscordSettings,
     Login,
+    NetryxaProject,
     SpeechText,
     Status,
     VoiceAnswer,
@@ -183,3 +184,16 @@ def import_connections(
 ):
     same_origin(request)
     return services.transfer.restore(body.credentials, body.profile)
+
+
+@router.post("/api/projects/netryxa/download", dependencies=[Depends(authenticate)])
+def download_netryxa(
+    body: NetryxaProject, request: Request, services: Services = Depends(get_services)
+):
+    same_origin(request)
+    filename, archive = services.projects.download(body.project_name)
+    return Response(
+        archive,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )

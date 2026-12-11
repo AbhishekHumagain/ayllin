@@ -55,6 +55,7 @@ class VoiceAnswer(BaseModel):
     language: Literal["en-US", "ne-NP"] = "en-US"
     topic: str
     answer: str
+    action: Optional[Literal["netryxa_project"]] = None
     generated_at: Optional[float] = None
     read_only: bool = True
 
@@ -67,3 +68,8 @@ class ConnectionImport(BaseModel):
     model_config = ConfigDict(extra="forbid")
     credentials: dict[Literal["gmail", "linkedin"], dict] = Field(min_length=1, max_length=2)
     profile: Optional[dict] = None
+
+
+class NetryxaProject(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    project_name: str = Field(min_length=2, max_length=50)

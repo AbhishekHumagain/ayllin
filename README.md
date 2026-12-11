@@ -40,6 +40,14 @@ make android               # Android debug APK and lint
 
 Android SDK configuration belongs in ignored `apps/android/local.properties`, for example `sdk.dir=/absolute/path/to/Android/sdk`. See [Android setup](apps/android/README.md).
 
+## Create a named Netryxa project
+
+Open **Ask Ayllin** and select **Download Netryxa**, or ask “Create a Netryxa project”. Ayllin first asks for the project name. Enter a name such as `Inventory`, then select **Download project ZIP**. The browser receives `Inventory.zip` containing `Inventory.sln`, renamed projects, namespaces, Docker references, and Keycloak realm/client settings. Entering the name alone never starts a download.
+
+Names use 2–50 letters/digits and start with an uppercase letter; reserved names and paths are rejected. Source generation stays inside the authenticated workspace and uses the existing same-origin API proxy. The server fetches a pinned Netryxa source revision on the first download and caches its reviewed template in memory; it needs outbound HTTPS access to `codeload.github.com`. No GitHub token or .NET SDK is required on the Ayllin server, and no template scripts are executed. If GitHub is unavailable before the cache is filled, the form retains the name and offers a retry.
+
+The source revision lives in `infrastructure/netryxa.py`. Upgrade it through a reviewed PR after Netryxa CI passes. See [Netryxa integration](docs/NETRYXA.md) for the endpoint and verification procedure. This feature is in the web workspace; Android does not yet render its download form.
+
 ## Account connections
 
 Use the dashboard’s Connections page for instructions and current import status. Authorize Gmail/Outlook from the server’s local terminal while the worker is running:
