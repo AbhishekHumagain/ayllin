@@ -7,10 +7,12 @@ from ayllin.application.accounts import AccountService, SpeechService
 from ayllin.application.connection_transfer import ConnectionTransferService
 from ayllin.application.dashboard import DashboardService
 from ayllin.application.jobs import JobEmailService
+from ayllin.application.projects import NetryxaService
 from ayllin.application.voice import VoiceService
 from ayllin.infrastructure.accounts import LocalAccountRepository, PiperSpeechEngine
 from ayllin.infrastructure.connection_transfer import LocalConnectionImporter
 from ayllin.infrastructure.job_repository import LocalJobRepository
+from ayllin.infrastructure.netryxa import NetryxaTemplate
 from ayllin.infrastructure.projections import (
     LocalNotificationStatus,
     MarkdownProjectNotes,
@@ -29,6 +31,7 @@ class Services:
     imports: StoredImportOverview
     notifications: LocalNotificationStatus
     transfer: ConnectionTransferService
+    projects: NetryxaService
 
 
 def build_services() -> Services:
@@ -45,4 +48,5 @@ def build_services() -> Services:
         imports,
         LocalNotificationStatus(),
         ConnectionTransferService(LocalConnectionImporter()),
+        NetryxaService(NetryxaTemplate()),
     )

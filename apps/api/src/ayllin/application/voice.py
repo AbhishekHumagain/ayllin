@@ -22,6 +22,20 @@ class VoiceService:
         self.notes = notes
 
     def reply(self, query, language="en-US"):
+        if re.search(r"\bnetryxa\b", query, re.I) and not re.search(
+            r"\b(send|submit|delete|cancel|apply|upload|purchase|approve)\b", query, re.I
+        ):
+            return {
+                "topic": "netryxa",
+                "answer": (
+                    "तपाईं आफ्नो परियोजनाको नाम के राख्न चाहनुहुन्छ? नाम लेखेर ZIP डाउनलोड गर्नुहोस्।"
+                    if language == "ne-NP"
+                    else "What would you like to name your project? Enter the name below, then download your renamed Netryxa project."
+                ),
+                "action": "netryxa_project",
+                "read_only": True,
+                "language": language,
+            }
         if language == "ne-NP":
             return self.nepali_reply(query)
         if re.search(r"\b(send|submit|delete|cancel|apply|upload|purchase|approve)\b", query, re.I):

@@ -126,3 +126,27 @@ export function date(stamp?: number | null) {
       }).format(stamp * 1000)
     : "Not scheduled";
 }
+
+export async function downloadNetryxa(projectName: string): Promise<Blob> {
+  const response = await fetch("/api/projects/netryxa/download", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ project_name: projectName }),
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    throw new ApiError(
+      response.status,
+      typeof body.detail === "string"
+        ? body.detail
+        : "Your project could not be downloaded. Please try again.",
+    );
+  }
+  if (!response.headers.get("Content-Type")?.includes("application/zip")) {
+    throw new Error(
+      "The server did not return a project ZIP. Please try again.",
+    );
+  }
+  return response.blob();
+}

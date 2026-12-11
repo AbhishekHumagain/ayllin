@@ -2,9 +2,11 @@ import { useState, useRef, useEffect } from "react";
 import { AudioLines, ArrowUpRight, Mic } from "lucide-react";
 import { api, post } from "../api";
 import { Label } from "../components/ui";
+import { NetryxaDownload } from "../components/NetryxaDownload";
 export function Voice() {
   const [query, setQuery] = useState("");
   const [answer, setAnswer] = useState("");
+  const [projectPrompt, setProjectPrompt] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [audio, setAudio] = useState(false);
@@ -37,13 +39,18 @@ export function Voice() {
     setBusy(true);
     setError("");
     setAnswer("");
+    setProjectPrompt(false);
     player.current?.pause();
     try {
-      const result = await post<{ answer: string }>("/voice/query", {
-        query: text,
-        language: "en-US",
-      });
+      const result = await post<{ answer: string; action?: string }>(
+        "/voice/query",
+        {
+          query: text,
+          language: "en-US",
+        },
+      );
       setAnswer(result.answer);
+      setProjectPrompt(result.action === "netryxa_project");
       if (audio) {
         const response = await fetch("/api/voice/speech", {
           method: "POST",
@@ -93,6 +100,7 @@ export function Voice() {
             "Any job emails?",
             "Project progress",
             "Notification status",
+            "Download Netryxa",
           ].map((prompt) => (
             <button
               disabled={busy}
@@ -103,7 +111,6 @@ export function Voice() {
               }}
             >
               {prompt}
-              <ArrowUpRight size={14} />
             </button>
           ))}
         </div>
@@ -158,6 +165,7 @@ export function Voice() {
           <div className="voice-answer" role="status">
             <Label>AYLLIN</Label>
             <p>{answer}</p>
+            {projectPrompt && <NetryxaDownload />}
           </div>
         )}
         {error && (
@@ -168,7 +176,7 @@ export function Voice() {
         <p className="fine-print">
           <Mic size={14} /> Push-to-talk is available in the Android app. Custom
           “Hey Ayllin” wake-word activation is not implemented. This interface
-          reads status only.
+          reads status; project downloads require the name form and your click.
         </p>
       </section>
     </>

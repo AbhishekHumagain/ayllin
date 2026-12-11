@@ -19,3 +19,33 @@ it("keeps speech disabled until the server voice becomes ready", async () => {
   ).toBeInTheDocument();
   expect(screen.getByRole("checkbox")).toBeEnabled();
 });
+
+it("asks for the project name after a Netryxa request without downloading automatically", async () => {
+  const fetcher = vi.fn().mockImplementation((url: string) =>
+    Promise.resolve(
+      new Response(
+        JSON.stringify(
+          url === "/api/voice/status"
+            ? { ready: false, name: "Ryan" }
+            : {
+                answer: "What would you like to name your project?",
+                action: "netryxa_project",
+              },
+        ),
+      ),
+    ),
+  );
+  vi.stubGlobal("fetch", fetcher);
+  render(<Voice />);
+  fireEvent.click(screen.getByRole("button", { name: "Download Netryxa" }));
+  const field = await screen.findByLabelText("Project name");
+  expect(field).toHaveFocus();
+  expect(
+    screen.getByText("What would you like to name your project?"),
+  ).toBeInTheDocument();
+  expect(
+    fetcher.mock.calls.some(
+      ([url]) => url === "/api/projects/netryxa/download",
+    ),
+  ).toBe(false);
+});
