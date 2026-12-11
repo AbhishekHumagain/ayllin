@@ -10,7 +10,7 @@ import httpx
 
 from ayllin.domain.errors import ApplicationError
 
-NETRYXA_REVISION = "a228e141eb9030c9c306534842df9de904cd4d47"
+NETRYXA_REVISION = "07554b8d4421b0ffc6fe308cabb31da0a38ceaa9"
 NETRYXA_ARCHIVE = f"https://codeload.github.com/AbhishekHumagain/Netryxa/zip/{NETRYXA_REVISION}"
 MAX_DOWNLOAD = 12 * 1024 * 1024
 MAX_EXPANDED = 50 * 1024 * 1024
