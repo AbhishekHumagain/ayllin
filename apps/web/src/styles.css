@@ -1354,3 +1354,51 @@ pre {
 .netryxa-preview {
   overflow-wrap: anywhere;
 }
+
+.chat-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 24px 0;
+}
+.chat-controls select {
+  flex: 1;
+  min-width: 160px;
+}
+.chat-transcript {
+  max-height: 600px;
+  overflow-y: auto;
+  text-align: left;
+}
+.chat-message {
+  padding: 20px;
+  margin: 14px 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.chat-message p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.chat-message.assistant {
+  background: #eef3e5;
+}
+.chat-sources {
+  font-size: 13px;
+  margin-top: 14px;
+}
+.memory-notes {
+  margin-top: 24px;
+}
+.memory-notes li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 12px 0;
+}
+.memory-notes li span {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
