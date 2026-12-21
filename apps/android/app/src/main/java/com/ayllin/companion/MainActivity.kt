@@ -73,6 +73,8 @@ class MainActivity : Activity(), RecognitionListener {
     private var listening = false
     private var working = false
     private var generation = 0
+    private var conversationId: String? = null
+    private var conversationTranscript = ""
     private val executor = Executors.newSingleThreadExecutor()
 
     override fun onCreate(state: Bundle?) {
@@ -190,7 +192,15 @@ class MainActivity : Activity(), RecognitionListener {
 
         label(voicePage, "A MOMENT OF CLARITY", 10f, accent).letterSpacing = .15f
         gap(voicePage, 14); label(voicePage, "What’s on\nyour mind?", 35f, ink, true)
-        gap(voicePage, 10); label(voicePage, "Tap to talk, or write a question below.", 14f, muted)
+        gap(voicePage, 10); label(voicePage, "Talk naturally and ask follow-up questions. Conversations are saved on your Ayllin server.", 14f, muted)
+        action(voicePage, "New conversation") {
+            if (!working) {
+                conversationId = null; conversationTranscript = ""
+                getPreferences(MODE_PRIVATE).edit().remove("conversation_id").apply()
+                answer.text = "A new conversation will start with your next question."
+            }
+        }
+        action(voicePage, "Saved conversations") { chooseConversation() }
         gap(voicePage, 28)
         val orb = FrameLayout(this).apply { background = shape(Color.rgb(30, 36, 30), 100, Color.rgb(62, 73, 58)) }
         val orbBox = LinearLayout.LayoutParams(dp(176), dp(176)).apply { gravity = Gravity.CENTER_HORIZONTAL }
@@ -275,12 +285,21 @@ class MainActivity : Activity(), RecognitionListener {
                     }
                 }.joinToString(" · ")
                 val voiceState = checkServerVoice(address, secret)
+                val chat = ConversationClient(address, secret)
+                val chatState = try { val state = chat.status(); if (state.optBoolean("ready")) "Ollama conversation is ready." else state.optString("message", "Ollama is not ready.") } catch (_: Exception) { "Deploy the conversation backend to enable Ollama chat." }
+                val saved = try { chat.list() } catch (_: Exception) { org.json.JSONArray() }
+                val preferred = getPreferences(MODE_PRIVATE).getString("conversation_id", null)
+                val resumed = (0 until saved.length()).map { saved.getJSONObject(it).getString("id") }.let { ids -> ids.firstOrNull { it == preferred } ?: ids.firstOrNull() }
+                val transcript = if (resumed != null) try { ConversationClient.transcript(chat.history(resumed).getJSONArray("messages")) } catch (_: Exception) { "" } else ""
                 runOnUiThread {
                     if (active && requestGeneration == generation) {
                         setBusy(false); connectButton.isEnabled = true; connectButton.text = "Refresh workspace"
-                        connectionDetail.text = "Connected. $accounts\n$voiceState"
+                        connectionDetail.text = "Connected. $accounts\n$voiceState\n$chatState"
+                        conversationId = resumed; conversationTranscript = transcript
+                        if (resumed != null) getPreferences(MODE_PRIVATE).edit().putString("conversation_id", resumed).apply()
+                        if (transcript.isNotBlank()) answer.text = transcript
                         voiceDescription.text = voiceState
-                        connectionLabel.text = (if (payload.optBoolean("worker_healthy")) "● Connected · Worker online" else "Connected · Worker needs attention") + "\n$accounts\n$voiceState"
+                        connectionLabel.text = (if (payload.optBoolean("worker_healthy")) "● Connected · Worker online" else "Connected · Worker needs attention") + "\n$accounts\n$voiceState\n$chatState"
                         emailCount.text = payload.optInt("job_count").toString()
                         val alerts = payload.optJSONObject("notifications")
                         alertState.text = if (alerts?.optBoolean("enabled") == true) "On" else "Off"
@@ -457,7 +476,7 @@ class MainActivity : Activity(), RecognitionListener {
         if (working || !active) return
         showPage(1)
         if (!unlocked()) { status.text = "Unlock your phone before requesting private information."; return }
-        val query = question.text.toString().trim().take(300)
+        val query = question.text.toString().trim().take(2000)
         if (query.isBlank()) { status.text = "Type a question or tap to talk."; return }
         stopListening(); stopAudio()
         if (demo.isChecked) { present("Demo only. In live mode, I can summarize your priorities, job emails, project notes, and notification delivery. No real data was fetched."); return }
@@ -472,31 +491,77 @@ class MainActivity : Activity(), RecognitionListener {
         (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(question.windowToken, 0)
         setBusy(true); status.text = "Asking your Ayllin server…"
         val requestGeneration = generation
-        val responseLanguage = "en-US" // Reply language is independent of the selected TTS voice locale.
         executor.execute {
-            var connection: HttpURLConnection? = null
             try {
-                connection = URL("$address/api/voice/query").openConnection() as HttpURLConnection
-                connection.requestMethod = "POST"; connection.instanceFollowRedirects = false
-                connection.connectTimeout = 10000; connection.readTimeout = 15000; connection.doOutput = true
-                connection.setRequestProperty("Content-Type", "application/json")
-                val auth = Base64.encodeToString("ayllin:$secret".toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
-                connection.setRequestProperty("Authorization", "Basic $auth")
-                connection.outputStream.use { it.write(JSONObject().put("query", query).put("language", responseLanguage).toString().toByteArray(Charsets.UTF_8)) }
-                val code = connection.responseCode
-                ConnectionErrors.check(code)
-                val response = connection.inputStream.bufferedReader().use { reader ->
-                    val buffer = CharArray(32769); var total = 0
-                    while (total < buffer.size) { val count = reader.read(buffer, total, buffer.size - total); if (count < 0) break; total += count }
-                    require(total < buffer.size) { "Response exceeded the size limit." }
-                    String(buffer, 0, total)
+                val client = ConversationClient(address, secret)
+                val id = conversationId ?: client.create().also { created ->
+                    runOnUiThread { if (active && requestGeneration == generation) {
+                        conversationId = created; getPreferences(MODE_PRIVATE).edit().putString("conversation_id", created).apply()
+                    } }
                 }
-                val reply = JSONObject(response).getString("answer")
-                runOnUiThread { if (active && requestGeneration == generation) { setBusy(false); present(reply) } }
+                val response = client.reply(id, query)
+                val messages = response.getJSONArray("messages")
+                val reply = messages.getJSONObject(messages.length() - 1).getString("content")
+                val addition = ConversationClient.transcript(messages)
+                runOnUiThread {
+                    if (active && requestGeneration == generation) {
+                        conversationId = id; getPreferences(MODE_PRIVATE).edit().putString("conversation_id", id).apply()
+                        conversationTranscript = (conversationTranscript + addition).takeLast(30000)
+                        setBusy(false); present(reply); answer.text = conversationTranscript; question.text.clear()
+                    }
+                }
             } catch (error: Exception) {
                 val message = ConnectionErrors.describe(error)
                 runOnUiThread { if (active && requestGeneration == generation) { setBusy(false); status.text = message } }
-            } finally { connection?.disconnect() }
+            }
+        }
+    }
+
+    private fun chooseConversation() {
+        if (!active || working) return
+        if (password.text.isBlank()) { showPage(2); connectionDetail.text = "Enter your cloud password, then connect."; return }
+        val address = baseUrl.text.toString().trim().trimEnd('/')
+        val secret = password.text.toString()
+        val requestGeneration = generation
+        setBusy(true)
+        executor.execute {
+            try {
+                val saved = ConversationClient(address, secret).list()
+                val titles = (0 until saved.length()).map { saved.getJSONObject(it).getString("title") }.toTypedArray()
+                runOnUiThread {
+                    if (active && requestGeneration == generation) {
+                        setBusy(false)
+                        if (titles.isEmpty()) status.text = "No saved conversations yet. Ask a question to start one."
+                        else android.app.AlertDialog.Builder(this).setTitle("Saved conversations").setItems(titles) { _, index ->
+                            openConversation(saved.getJSONObject(index).getString("id"))
+                        }.setNegativeButton("Cancel", null).show()
+                    }
+                }
+            } catch (error: Exception) {
+                val message = ConnectionErrors.describe(error)
+                runOnUiThread { if (active && requestGeneration == generation) { setBusy(false); status.text = message } }
+            }
+        }
+    }
+
+    private fun openConversation(id: String) {
+        if (!active || working || password.text.isBlank()) return
+        val client = ConversationClient(baseUrl.text.toString().trim().trimEnd('/'), password.text.toString())
+        val requestGeneration = generation; setBusy(true); stopAudio()
+        executor.execute {
+            try {
+                val transcript = ConversationClient.transcript(client.history(id).getJSONArray("messages"))
+                runOnUiThread {
+                    if (active && requestGeneration == generation) {
+                        conversationId = id; conversationTranscript = transcript; answer.text = transcript
+                        getPreferences(MODE_PRIVATE).edit().putString("conversation_id", id).apply()
+                        setBusy(false); showPage(1); status.text = "Conversation restored. Ask a follow-up question."
+                    }
+                }
+            } catch (error: Exception) {
+                val message = ConnectionErrors.describe(error)
+                runOnUiThread { if (active && requestGeneration == generation) { setBusy(false); status.text = message } }
+            }
         }
     }
 
