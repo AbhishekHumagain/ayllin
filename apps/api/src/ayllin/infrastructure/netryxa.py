@@ -1,7 +1,9 @@
 """Bounded, cached source access to a reviewed Netryxa revision; no code is executed."""
 
 import io
+import re
 import stat
+import xml.etree.ElementTree as ET
 from pathlib import PurePosixPath
 from threading import Lock
 from zipfile import BadZipFile, ZipFile
@@ -56,6 +58,22 @@ SKIP = {"bin", "obj", ".git", ".idea", ".vs", "node_modules", "__pycache__", "Lo
 EXTRA_DIRS = {"keycloak", "docs", ".github", "tools", "portal", "tests", ".template.config"}
 
 
+def patch_framework_packages(payload: bytes) -> bytes:
+    # Keep the pinned .NET 10 family on the fixed patch level for CVE-2026-133289.
+    # https://github.com/dotnet/announcements/issues/550
+    try:
+        root = ET.fromstring(payload)
+    except ET.ParseError:
+        raise ValueError("Invalid central package configuration") from None
+    changed = False
+    for package in root.iter("PackageVersion"):
+        version = re.fullmatch(r"10\.0\.(\d+)", package.get("Version", ""))
+        if package.get("Include", "").startswith("Microsoft.") and version and int(version[1]) < 16:
+            package.set("Version", "10.0.16")
+            changed = True
+    return ET.tostring(root, encoding="utf-8") if changed else payload
+
+
 def read_template(payload: bytes) -> tuple[tuple[str, bytes], ...]:
     if len(payload) > MAX_DOWNLOAD:
         raise ValueError("Template download exceeds size limit")
@@ -107,7 +125,10 @@ def read_template(payload: bytes) -> tuple[tuple[str, bytes], ...]:
             if key in seen:
                 raise ValueError("Duplicate template path")
             seen.add(key)
-            files.append((key, archive.read(entry)))
+            data = archive.read(entry)
+            if key == "Directory.Packages.props":
+                data = patch_framework_packages(data)
+            files.append((key, data))
         if not {"Static.sln", "Static.API/Static.API.csproj", "LICENSE"}.issubset(seen):
             raise ValueError("Incomplete Netryxa template")
         return tuple(sorted(files))

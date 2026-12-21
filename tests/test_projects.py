@@ -173,3 +173,22 @@ def test_netryxa_prompt_never_downloads_or_reads_private_dashboard():
         assert reply["topic"] == "netryxa" and reply["read_only"]
         assert reply["language"] == language
     assert "name your project" in voice.reply("Create a Netryxa project")["answer"]
+
+
+def test_download_patches_framework_family_without_downgrading_or_audit_bypass():
+    import xml.etree.ElementTree as ET
+
+    props = b"""<Project><ItemGroup>
+        <PackageVersion Include="Microsoft.Extensions.Identity.Core" Version="10.0.10" />
+        <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.10" />
+        <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.18" />
+        <PackageVersion Include="Other.Library" Version="10.0.10" />
+        </ItemGroup></Project>"""
+    files = dict(netryxa.read_template(template_archive([("Directory.Packages.props", props)])))
+    root = ET.fromstring(files["Directory.Packages.props"])
+    versions = {node.get("Include"): node.get("Version") for node in root.iter("PackageVersion")}
+    assert versions["Microsoft.Extensions.Identity.Core"] == "10.0.16"
+    assert versions["Microsoft.Extensions.DependencyInjection.Abstractions"] == "10.0.16"
+    assert versions["Microsoft.AspNetCore.Identity.EntityFrameworkCore"] == "10.0.18"
+    assert versions["Other.Library"] == "10.0.10"
+    assert b"NuGetAudit" not in files["Directory.Packages.props"]
