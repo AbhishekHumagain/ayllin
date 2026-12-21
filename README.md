@@ -61,11 +61,17 @@ Google requires your own Desktop OAuth client with Gmail API enabled; testing ap
 
 Gmail imports metadata from the latest 50 inbox messages. With a saved local job profile, only vacancy-related messages enter the job view. This bounded scan can miss messages in high-volume inboxes. Previously reviewed body snippets remain a separate local snapshot; the worker does not obtain new email bodies. Ranking is a heuristic, not proof of eligibility or an open vacancy.
 
+## Ollama conversations and memory
+
+Start Ollama locally with `ollama serve`, and install `qwen3:4b` with `ollama pull qwen3:4b` if it is not already present. Ayllin defaults to `http://127.0.0.1:11434`; use server environment variables `AYLLIN_OLLAMA_URL` and `AYLLIN_OLLAMA_MODEL` to override. Models are not downloaded automatically and there is no cloud inference fallback.
+
+Open **Ask Ayllin** for natural conversation, saved history, source references, and explicit preferences shared across conversations and Android. The existing `/api/voice/query` remains a legacy deterministic endpoint; current web and Android clients use the conversation API. See [conversation setup and Hostinger deployment](docs/CONVERSATIONS.md).
+
 ## Architecture and deployment
 
 Read [architecture](docs/ARCHITECTURE.md), [operations and migration](docs/OPERATIONS.md), [security](SECURITY.md), and [local voice](docs/LOCAL_VOICE.md).
 
-The Docker image builds React and serves it from FastAPI. Local Compose runs separate API and worker processes with shared SQLite storage. The [Hostinger stack](ops/hostinger/README.md) adds a private PostgreSQL container, existing Nginx integration, Vercel frontend proxying and CI/CD. `docker compose up --build` starts an **empty** container data volume: local credentials are not copied into the image. The base image omits optional voice weights and engine.
+The Docker image builds React and serves it from FastAPI. Local Compose runs separate API and worker processes with shared SQLite storage. The [Hostinger stack](ops/hostinger/README.md) adds a private PostgreSQL container, existing Nginx integration, Vercel frontend proxying and CI/CD. `docker compose up --build` starts an **empty** container data volume: local credentials are not copied into the image. The image includes the speech engine; optional voice weights remain in the private data volume.
 
 This is a hardened **single-owner, single-host** foundation. Public deployment still requires TLS, tested backups and restore, deployment-specific access controls, monitoring, and device validation. Android’s custom “Hey Ayllin” wake word is not implemented. Local voice model licensing restricts commercial use; review the voice documentation before redistribution.
 
