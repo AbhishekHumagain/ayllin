@@ -44,8 +44,17 @@ The Android UI still uses a single Activity and platform services; a full Androi
 
 ## Explicit limits
 
-Single-owner sessions use a password-bound HMAC cookie; they are not OIDC, multi-user identity, device enrollment or per-session revocation. Login throttling is bounded and process-local. SQLite leases provide local coordination, not guaranteed exactly-once delivery. Voice summaries use deterministic templates. Wake-word activation, continuous listening, background Android notification mirroring and autonomous account writes are unimplemented.
+Single-owner sessions use a password-bound HMAC cookie; they are not OIDC, multi-user identity, device enrollment or per-session revocation. Login throttling is bounded and process-local. SQLite leases provide local coordination, not guaranteed exactly-once delivery. The legacy voice status endpoint uses deterministic templates. The current conversation API uses an Ollama adapter, a bounded connected-data projection, and persistent history/preferences through application-owned ports. Wake-word activation, continuous listening, background Android notification mirroring and autonomous account writes are unimplemented.
 
 ## Hosted deployment and CI/CD
 
 The Hostinger Compose project isolates PostgreSQL on an internal network, limits app containers, and joins only the API to the existing reverse proxy network. Vercel proxies same-origin API requests to the HTTPS backend. A dedicated outbound self-hosted GitHub runner can invoke only the root-owned Ayllin deployment command through sudo; it does not join the Docker group. Image publication follows successful CI, and production deployment stays disabled until server bootstrap is verified. See `ops/hostinger/README.md`.
+
+
+## Conversational assistant
+
+`ConversationService` coordinates `ConversationStore`, `ConversationModel` and `ConversationContext` protocols. The HTTP adapter only validates/authenticates and calls use cases. SQLite/PostgreSQL migrations add conversations, message pairs and explicit owner preferences. Short database leases serialize turns without holding a transaction during inference. Completion commits a user/assistant pair atomically; errors release the lease and preserve prior history. Conversation deletion prevents late generation from restoring deleted data.
+
+`ConnectedConversationContext` reads the existing dashboard, job and import projections through allowlisted fields. It does not read credentials or grant new account scopes. Query/history lexical ranking chooses bounded records; external text remains reference data. `OllamaModel` performs bounded, non-streaming local chat with a JSON-schema response and per-request source-ID enum. The use case validates those IDs again before saving source metadata. There are no model-executable tools in this milestone.
+
+The web conversation page and Android `ConversationClient` share `/api/conversations`. Explicit preferences are owner-managed through `/api/memories`; no model output can persist a preference. Existing template and speech endpoints remain available to old clients. See [conversation operations](CONVERSATIONS.md) for limits and deployment.

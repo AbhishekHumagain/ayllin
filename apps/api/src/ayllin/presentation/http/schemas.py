@@ -73,3 +73,13 @@ class ConnectionImport(BaseModel):
 class NetryxaProject(BaseModel):
     model_config = ConfigDict(extra="forbid")
     project_name: str = Field(min_length=2, max_length=50)
+
+
+class ChatMessage(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    content: str = Field(min_length=1, max_length=2000, pattern=r".*\S.*")
+
+
+class MemoryNote(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    content: str = Field(min_length=1, max_length=300, pattern=r".*\S.*")

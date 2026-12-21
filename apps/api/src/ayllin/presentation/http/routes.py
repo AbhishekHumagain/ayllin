@@ -1,4 +1,5 @@
 from typing import Optional
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
@@ -15,9 +16,11 @@ from ayllin.infrastructure.auth import (
 from ayllin.infrastructure.config import browser_origins, secure_cookies
 from ayllin.presentation.http.schemas import (
     AccessTokenConnection,
+    ChatMessage,
     ConnectionImport,
     DiscordSettings,
     Login,
+    MemoryNote,
     NetryxaProject,
     SpeechText,
     Status,
@@ -197,3 +200,62 @@ def download_netryxa(
         media_type="application/zip",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+@router.get("/api/chat/status", dependencies=[Depends(authenticate)])
+def chat_status(services: Services = Depends(get_services)):
+    return services.conversations.status()
+
+
+@router.get("/api/conversations", dependencies=[Depends(authenticate)])
+def conversations(services: Services = Depends(get_services)):
+    return {"conversations": services.conversations.list()}
+
+
+@router.post("/api/conversations", dependencies=[Depends(authenticate)])
+def new_conversation(request: Request, services: Services = Depends(get_services)):
+    same_origin(request)
+    return services.conversations.create()
+
+
+@router.get("/api/conversations/{conversation_id}", dependencies=[Depends(authenticate)])
+def conversation_history(conversation_id: UUID, services: Services = Depends(get_services)):
+    return services.conversations.history(str(conversation_id))
+
+
+@router.delete("/api/conversations/{conversation_id}", dependencies=[Depends(authenticate)])
+def delete_conversation(
+    conversation_id: UUID, request: Request, services: Services = Depends(get_services)
+):
+    same_origin(request)
+    services.conversations.delete(str(conversation_id))
+    return {"ok": True}
+
+
+@router.post("/api/conversations/{conversation_id}/messages", dependencies=[Depends(authenticate)])
+def chat_message(
+    conversation_id: UUID,
+    body: ChatMessage,
+    request: Request,
+    services: Services = Depends(get_services),
+):
+    same_origin(request)
+    return services.conversations.reply(str(conversation_id), body.content)
+
+
+@router.get("/api/memories", dependencies=[Depends(authenticate)])
+def memories(services: Services = Depends(get_services)):
+    return {"memories": services.conversations.memories()}
+
+
+@router.post("/api/memories", dependencies=[Depends(authenticate)])
+def remember(body: MemoryNote, request: Request, services: Services = Depends(get_services)):
+    same_origin(request)
+    return services.conversations.remember(body.content)
+
+
+@router.delete("/api/memories/{memory_id}", dependencies=[Depends(authenticate)])
+def forget(memory_id: UUID, request: Request, services: Services = Depends(get_services)):
+    same_origin(request)
+    services.conversations.forget(str(memory_id))
+    return {"ok": True}
