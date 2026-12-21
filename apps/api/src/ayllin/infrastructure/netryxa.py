@@ -68,7 +68,11 @@ def patch_framework_packages(payload: bytes) -> bytes:
     changed = False
     for package in root.iter("PackageVersion"):
         version = re.fullmatch(r"10\.0\.(\d+)", package.get("Version", ""))
-        if package.get("Include", "").startswith("Microsoft.") and version and int(version[1]) < 16:
+        if (
+            package.get("Include", "").startswith(("Microsoft.", "System."))
+            and version
+            and int(version[1]) < 16
+        ):
             package.set("Version", "10.0.16")
             changed = True
     return ET.tostring(root, encoding="utf-8") if changed else payload
